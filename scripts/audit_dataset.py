@@ -90,7 +90,13 @@ def inspect_image(path: Path, root: Path) -> dict[str, Any]:
     return record
 
 
-def build_report(dataset_root: Path,) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]],]:
+def build_report(
+    dataset_root: Path,
+) -> tuple[
+    dict[str, Any],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+]:
     """Scan images and return summary, per-image rows and exact duplicate groups."""
     root = dataset_root.resolve()
     if not root.exists() or not root.is_dir():
