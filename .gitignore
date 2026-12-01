@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Local datasets and generated artifacts
+data/
+datasets/
+artifacts/
+models/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.h5
+*.keras
+
+# Audit outputs and experiment outputs
+reports/
+outputs/
+logs/
+mlruns/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
