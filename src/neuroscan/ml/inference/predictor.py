@@ -90,6 +90,7 @@ class InferencePredictor:
         preprocessor = ImagePreprocessor(prep_cfg)
         metadata = {
             "architecture": model_cfg.architecture,
+            "experiment_id": ckpt_path.parent.name,
             "epoch": checkpoint.get("epoch"),
             "best_val_accuracy": checkpoint.get("best_val_accuracy"),
             "input_size": model_cfg.input_size,

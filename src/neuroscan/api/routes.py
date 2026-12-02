@@ -35,7 +35,7 @@ _ORDERED_CLASSES = [
 ]
 _CHUNK_SIZE = 64 * 1024  # 64 KiB
 SAFE_METADATA_FIELDS = frozenset(
-    {"architecture", "epoch", "best_val_accuracy", "input_size", "device"}
+    {"architecture", "experiment_id", "epoch", "best_val_accuracy", "input_size", "device"}
 )
 
 

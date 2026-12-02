@@ -1,0 +1,8 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #08111f; color: #e7eef7; font-family: Arial, sans-serif; }
+button, a, input { outline-color: #49c5e8; }
+@layer components { .card { @apply rounded-xl border border-line bg-panel/80 p-5 shadow-lg shadow-black/10; } .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300; } .muted { @apply text-sm text-slate-400; } }

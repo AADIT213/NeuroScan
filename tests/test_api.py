@@ -6,10 +6,19 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from neuroscan.api import APISettings, create_app
+from neuroscan.api.config import load_api_settings
 from neuroscan.api.lifecycle import ModelState, get_model_state
 from neuroscan.data.validation import ImageValidationError
 from neuroscan.ml.explainability import GRADCAM_DISCLAIMER
 from neuroscan.ml.inference import EDUCATIONAL_DISCLAIMER
+
+
+def test_checkpoint_path_and_cors_are_environment_configured(monkeypatch) -> None:
+    monkeypatch.setenv("NEUROSCAN_CHECKPOINT_PATH", "artifacts/example.pt")
+    monkeypatch.setenv("NEUROSCAN_CORS_ORIGINS", "http://localhost:3000,http://localhost:3001")
+    settings = load_api_settings()
+    assert settings.checkpoint_path == "artifacts/example.pt"
+    assert settings.cors_origins == ("http://localhost:3000", "http://localhost:3001")
 
 
 class _MockPredictor:

@@ -11,9 +11,30 @@ model inference, explainability and responsible software delivery.
 
 ## Repository status
 
-This repository is being initialized. The first engineering milestone is a
-reproducible audit of the locally supplied MRI datasets. Model training,
-inference APIs, frontend features and cloud deployment are not yet implemented.
+The baseline four-class CNN has been trained and evaluated, and the local
+FastAPI + Next.js application supports transient end-to-end analysis. The
+selected checkpoint is `artifacts/experiments/baseline_v1_20261202/best_model.pt`.
+Validation accuracy is 90.14% (macro F1 0.9032); held-out test accuracy is
+83.02% (macro F1 0.8270) on 1,584 images. These are research measurements, not
+clinical validation.
+
+## Run the application locally
+
+Copy `.env.example` to `.env` and set `NEUROSCAN_CHECKPOINT_PATH` to the
+selected checkpoint. The `.env` file is ignored by Git. Then run:
+
+```bash
+uvicorn neuroscan.api.app:create_app --factory --reload
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend uses `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`).
+Uploads are validated and sent transiently. Session history stores only result
+metadata in application memory; it does not store MRI images or base64 image
+content in browser storage or a database. Reports download as self-contained
+HTML that can be printed or saved as PDF.
 
 ## Initial layout
 

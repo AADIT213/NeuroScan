@@ -1,0 +1,3 @@
+import { BarChart3, Brain, ClipboardList, Gauge, History, LucideIcon } from "lucide-react";
+export type NavItem = { href: string; label: string; description: string; icon: LucideIcon };
+export const navigation: NavItem[] = [{ href: "/", label: "Dashboard", description: "System overview", icon: Gauge }, { href: "/analysis", label: "MRI Analysis", description: "Educational workspace", icon: Brain }, { href: "/results", label: "Prediction Results", description: "Review outputs", icon: BarChart3 }, { href: "/explainability", label: "Explainability", description: "Model visualizations", icon: ClipboardList }, { href: "/history", label: "History & Analytics", description: "Privacy-first placeholder", icon: History }];

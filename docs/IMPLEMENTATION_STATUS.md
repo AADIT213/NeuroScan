@@ -18,7 +18,9 @@
 - [x] Standalone evaluation metrics and held-out test CLI (`src/neuroscan/ml/evaluation/`, `scripts/train_baseline.py`, `scripts/evaluate_checkpoint.py`) implemented.
 - [x] Inference module and derived binary score aggregation (`src/neuroscan/ml/inference/`) implemented.
 - [x] Grad-CAM explainability module (`src/neuroscan/ml/explainability/gradcam.py`) implemented.
-- [x] FastAPI backend (`src/neuroscan/api/`: `/health`, `/ready`, `/api/v1/model/info`, `/api/v1/predict`, `/api/v1/explain`) with lifespan management, bounded chunked upload streaming, `run_in_threadpool` execution, shared `model_lock` concurrency protection, metadata allowlist, and CORS implemented.
+- [x] FastAPI backend (`src/neuroscan/api/`: `/health`, `/ready`, `/api/v1/model/info`, `/api/v1/predict`, `/api/v1/explain`) with environment-configured checkpoint loading, bounded chunked upload streaming, `run_in_threadpool` execution, shared `model_lock` concurrency protection, metadata allowlist, and CORS implemented.
+- [x] Baseline experiment `baseline_v1_20261202` trained for 10 epochs on CPU; validation accuracy 90.14% / macro F1 0.9032 and held-out test accuracy 83.02% / macro F1 0.8270.
+- [x] Next.js analysis, results, explainability, transient multi-scan session history, filtering/sorting/comparison, analytics, and downloadable actual-result reports implemented.
 - [x] 58 local tests passed in the latest verification run.
 - [x] GitHub package discovery/import CI repair committed as `ca188c5`; repository screenshot showed a green check.
 - [x] Epoch-aware deterministic augmentation seeding (`set_epoch`) implemented and tested.
@@ -33,15 +35,15 @@
 
 ## Not implemented yet
 
-- [ ] CNN baseline architecture and training engine.
+- [x] CNN baseline architecture and training engine.
 - [ ] Reproduction of archived MobileNetV2 baseline.
 - [ ] ResNet18/EfficientNet comparison.
-- [ ] Model evaluation report and model card populated with reproduced metrics.
-- [ ] Inference module and FastAPI backend.
-- [ ] Next.js frontend.
-- [ ] Grad-CAM integration in the new application.
+- [x] Model evaluation report and model card populated with reproduced metrics.
+- [x] Inference module and FastAPI backend.
+- [x] Next.js frontend.
+- [x] Grad-CAM integration in the new application.
 - [ ] Knowledge Hub content.
-- [ ] Report export.
+- [x] Session report export (HTML printable to PDF).
 - [ ] Docker Compose and container build checks.
 - [ ] Cloud deployment and cost/resource benchmark.
 
