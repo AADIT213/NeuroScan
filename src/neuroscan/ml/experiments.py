@@ -27,6 +27,8 @@ def list_experiments(root: str | Path) -> list[dict[str, Any]]:
                 "best_val_accuracy": metrics.get("accuracy", metadata.get("best_val_accuracy")),
                 "val_macro_f1": metrics.get("macro_f1"),
                 "best_epoch": metadata.get("best_epoch"),
+                "elapsed_seconds": metadata.get("elapsed_seconds"),
+                "parameter_count": metadata.get("parameter_count"),
             }
         )
     return items

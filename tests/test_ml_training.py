@@ -119,3 +119,8 @@ def test_training_reproducibility_with_same_seed(tmp_path: Path) -> None:
         device="cpu",
     )
     assert res_a["history"][0]["train_loss"] == res_b["history"][0]["train_loss"]
+
+
+def test_differential_learning_rate_configuration_is_validated() -> None:
+    cfg = TrainingConfig(backbone_learning_rate=1e-5, head_learning_rate=1e-4)
+    assert cfg.backbone_learning_rate < cfg.head_learning_rate

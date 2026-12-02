@@ -26,6 +26,9 @@
 - [x] Configurable optimizer, scheduler, augmentation, class weights, and early stopping added with baseline defaults preserved.
 - [x] Initial frozen ResNet18 experiment `resnet18_frozen_v1_20261202`: validation accuracy 88.76%, macro F1 0.8878; meningioma precision 0.8346, recall 0.7653, F1 0.7985.
 - [x] Read-only experiment registry/comparison API and frontend Experiment Lab implemented.
+- [x] Phase 7B partial fine-tuning completed: 97.70% validation accuracy, 0.9774 macro F1, and 0.9747 meningioma recall.
+- [x] Phase 7B full fine-tuning completed: 94.75% validation accuracy, 0.9482 macro F1, and 0.9025 meningioma recall.
+- [x] Experiment comparison now exposes duration and trainable/total parameter counts.
 - [x] 58 local tests passed in the latest verification run.
 - [x] GitHub package discovery/import CI repair committed as `ca188c5`; repository screenshot showed a green check.
 - [x] Epoch-aware deterministic augmentation seeding (`set_epoch`) implemented and tested.
@@ -42,7 +45,7 @@
 
 - [x] CNN baseline architecture and training engine.
 - [ ] Reproduction of archived MobileNetV2 baseline.
-- [ ] Full ResNet18 fine-tuning and augmentation/class-weight follow-up experiments.
+- [ ] Augmentation/class-weight follow-up experiment, if justified by a separate controlled hypothesis.
 - [x] Model evaluation report and model card populated with reproduced metrics.
 - [x] Inference module and FastAPI backend.
 - [x] Next.js frontend.

@@ -15,6 +15,7 @@ class ModelConfig:
     dropout: float = 0.3
     pretrained: bool = False
     freeze_backbone: bool = False
+    unfreeze_layer4: bool = False
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,8 @@ class TrainingConfig:
     augmentation: bool = True
     class_weights: tuple[float, ...] | None = None
     early_stopping_patience: int | None = None
+    backbone_learning_rate: float | None = None
+    head_learning_rate: float | None = None
 
     def __post_init__(self) -> None:
         if self.epochs < 1 or self.learning_rate <= 0 or self.weight_decay < 0:
@@ -46,5 +49,8 @@ class TrainingConfig:
             raise ValueError("scheduler must be CosineAnnealingLR or None.")
         if self.early_stopping_patience is not None and self.early_stopping_patience < 1:
             raise ValueError("early_stopping_patience must be positive when provided.")
+        for value in (self.backbone_learning_rate, self.head_learning_rate):
+            if value is not None and value <= 0:
+                raise ValueError("Differential learning rates must be positive.")
         if self.class_weights is not None and len(self.class_weights) != self.model.num_classes:
             raise ValueError("class_weights must match model.num_classes.")

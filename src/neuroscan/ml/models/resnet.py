@@ -47,6 +47,9 @@ class ResNet18Classifier(nn.Module):
                 parameter.requires_grad = False
             for parameter in self.backbone.fc.parameters():
                 parameter.requires_grad = True
+            if self.config.unfreeze_layer4:
+                for parameter in self.backbone.layer4.parameters():
+                    parameter.requires_grad = True
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if x.ndim != 4 or x.shape[1] != self.config.in_channels:

@@ -32,3 +32,18 @@ def test_resnet18_has_four_class_output_and_freezes_backbone() -> None:
     assert model(torch.zeros(2, 3, 224, 224)).shape == (2, 4)
     assert all(not p.requires_grad for p in model.backbone.layer1.parameters())
     assert any(p.requires_grad for p in model.backbone.fc.parameters())
+
+
+def test_resnet18_partial_mode_unfreezes_only_layer4_and_head() -> None:
+    model = ResNet18Classifier(
+        ModelConfig(architecture="ResNet18", freeze_backbone=True, unfreeze_layer4=True)
+    )
+    assert all(not p.requires_grad for p in model.backbone.layer1.parameters())
+    assert all(not p.requires_grad for p in model.backbone.layer3.parameters())
+    assert any(p.requires_grad for p in model.backbone.layer4.parameters())
+    assert any(p.requires_grad for p in model.backbone.fc.parameters())
+
+
+def test_resnet18_full_mode_trains_all_backbone_layers() -> None:
+    model = ResNet18Classifier(ModelConfig(architecture="ResNet18", freeze_backbone=False))
+    assert all(p.requires_grad for p in model.backbone.parameters())

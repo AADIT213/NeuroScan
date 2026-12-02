@@ -80,6 +80,8 @@ def build_experiment_metadata(
         "augmentation": training_config.augmentation,
         "class_weights": training_config.class_weights,
         "early_stopping_patience": training_config.early_stopping_patience,
+        "backbone_learning_rate": training_config.backbone_learning_rate,
+        "head_learning_rate": training_config.head_learning_rate,
         "pretrained_requested": training_config.model.pretrained,
         "pretrained_loaded": pretrained_loaded,
         "pretrained_error": pretrained_error,

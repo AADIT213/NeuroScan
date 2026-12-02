@@ -57,6 +57,7 @@ def main() -> None:
         dropout=float(model_raw.get("dropout", 0.3)),
         pretrained=bool(model_raw.get("pretrained", False)),
         freeze_backbone=bool(model_raw.get("freeze_backbone", False)),
+        unfreeze_layer4=bool(model_raw.get("unfreeze_layer4", False)),
     )
     train_cfg = TrainingConfig(
         epochs=args.epochs if args.epochs is not None else int(raw.get("epochs", 10)),
@@ -74,6 +75,8 @@ def main() -> None:
         augmentation=bool(raw.get("augmentation", True)),
         class_weights=tuple(raw["class_weights"]) if raw.get("class_weights") else None,
         early_stopping_patience=raw.get("early_stopping_patience"),
+        backbone_learning_rate=raw.get("backbone_learning_rate"),
+        head_learning_rate=raw.get("head_learning_rate"),
     )
 
     loader_cfg = DataLoaderConfig(

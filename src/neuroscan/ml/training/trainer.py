@@ -116,11 +116,25 @@ def train_model(
     )
     criterion = nn.CrossEntropyLoss(weight=class_weights)
     optimizer_cls = Adam if cfg.optimizer == "Adam" else AdamW
-    optimizer = optimizer_cls(
-        model.parameters(),
-        lr=cfg.learning_rate,
-        weight_decay=cfg.weight_decay,
-    )
+    if cfg.backbone_learning_rate is not None and cfg.head_learning_rate is not None:
+        head_params = list(model.backbone.fc.parameters()) if hasattr(model, "backbone") else []
+        head_ids = {id(parameter) for parameter in head_params}
+        backbone_params = [
+            parameter
+            for parameter in model.parameters()
+            if parameter.requires_grad and id(parameter) not in head_ids
+        ]
+        parameter_groups = [
+            {"params": backbone_params, "lr": cfg.backbone_learning_rate},
+            {"params": head_params, "lr": cfg.head_learning_rate},
+        ]
+        optimizer = optimizer_cls(parameter_groups, weight_decay=cfg.weight_decay)
+    else:
+        optimizer = optimizer_cls(
+            model.parameters(),
+            lr=cfg.learning_rate,
+            weight_decay=cfg.weight_decay,
+        )
     scheduler = (
         CosineAnnealingLR(optimizer, T_max=max(1, cfg.epochs))
         if cfg.use_scheduler and cfg.scheduler != "None"
@@ -244,6 +258,10 @@ def train_model(
         pretrained_loaded=getattr(model, "pretrained_loaded", None),
         pretrained_error=getattr(model, "pretrained_error", None),
     )
+    metadata["parameter_count"] = {
+        "trainable": sum(p.numel() for p in model.parameters() if p.requires_grad),
+        "total": sum(p.numel() for p in model.parameters()),
+    }
     write_json_artifact(metadata, exp_dir / "experiment_metadata.json")
     if best_val_metrics:
         write_model_card(metadata, best_val_metrics, exp_dir / "model_card.md")

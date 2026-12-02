@@ -28,6 +28,17 @@ precision/recall/F1 were 0.8346/0.7653/0.7985. The BaselineCNN reference and
 its artifacts were preserved. The held-out test set is not used for candidate
 selection. Results are not calibrated probabilities or clinical evidence.
 
+Phase 7B added two independent candidates on the same validation split:
+
+- Partial fine-tuning (`resnet18_partial_ft_v1_20261202`): 97.70% accuracy,
+  macro F1 0.9774, meningioma recall 0.9747, duration 21.0 minutes.
+- Full fine-tuning (`resnet18_full_ft_v1_20261202`): 94.75% accuracy, macro F1
+  0.9482, meningioma recall 0.9025, duration 29.6 minutes.
+
+These are validation results and are not directly comparable to the baseline's
+held-out test metrics. The partial candidate was strongest on the validation
+criteria, but no claim of generalisation or clinical performance is made.
+
 Launch and compare experiments with:
 
 ```bash
