@@ -1,0 +1,239 @@
+"""Reproducible training engine for NeuroScan baseline models."""
+
+import random
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+from torch import nn
+from torch.optim import AdamW
+from torch.optim.lr_scheduler import CosineAnnealingLR
+from torch.utils.data import DataLoader
+
+from neuroscan.data.preprocessing import PreprocessingConfig
+from neuroscan.ml.config import TrainingConfig
+from neuroscan.ml.evaluation.evaluator import evaluate_model
+from neuroscan.ml.training.artifacts import (
+    build_experiment_metadata,
+    write_json_artifact,
+    write_model_card,
+    write_training_history,
+)
+from neuroscan.ml.training.checkpointing import load_checkpoint, save_checkpoint
+
+
+def resolve_device(preferred: str | None = None) -> torch.device:
+    """Resolve execution device (CUDA when available, otherwise CPU)."""
+    if preferred:
+        return torch.device(preferred)
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def set_deterministic_seed(seed: int, *, deterministic: bool = True) -> None:
+    """Configure Python, NumPy, and PyTorch seeds for reproducible execution."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    if deterministic:
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+
+
+def _train_one_epoch(
+    model: nn.Module,
+    loader: DataLoader,
+    criterion: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    device: torch.device,
+    grad_clip_norm: float | None,
+) -> tuple[float, float]:
+    model.train()
+    total_loss = 0.0
+    correct = 0
+    total = 0
+
+    for images, labels in loader:
+        images = images.to(device)
+        labels = labels.to(device)
+
+        optimizer.zero_grad(set_to_none=True)
+        logits = model(images)
+        loss = criterion(logits, labels)
+        loss.backward()
+
+        if grad_clip_norm is not None:
+            nn.utils.clip_grad_norm_(model.parameters(), grad_clip_norm)
+
+        optimizer.step()
+
+        batch_size = labels.size(0)
+        total_loss += float(loss.item()) * batch_size
+        preds = torch.argmax(logits, dim=1)
+        correct += int((preds == labels).sum().item())
+        total += batch_size
+
+    if total == 0:
+        raise ValueError("Training DataLoader is empty.")
+    return total_loss / total, correct / total
+
+
+def train_model(
+    model: nn.Module,
+    train_loader: DataLoader,
+    val_loader: DataLoader,
+    *,
+    config: TrainingConfig | None = None,
+    output_dir: str | Path = "artifacts/experiments",
+    experiment_id: str | None = None,
+    resume_from: str | Path | None = None,
+    device: str | None = None,
+    preprocessing_config: PreprocessingConfig | None = None,
+    manifest_checksum: str | None = None,
+    split_checksum: str | None = None,
+) -> dict[str, Any]:
+    """Train a model using train_loader and select best checkpoint via val_loader.
+
+    Never uses test_loader during training or model selection.
+    """
+    cfg = config or TrainingConfig()
+    set_deterministic_seed(cfg.seed, deterministic=cfg.deterministic)
+    target_device = resolve_device(device)
+    model = model.to(target_device)
+
+    exp_id = experiment_id or f"baseline_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}"
+    exp_dir = Path(output_dir) / exp_id
+    exp_dir.mkdir(parents=True, exist_ok=True)
+
+    criterion = nn.CrossEntropyLoss()
+    optimizer = AdamW(
+        model.parameters(),
+        lr=cfg.learning_rate,
+        weight_decay=cfg.weight_decay,
+    )
+    scheduler = (
+        CosineAnnealingLR(optimizer, T_max=max(1, cfg.epochs))
+        if cfg.use_scheduler
+        else None
+    )
+
+    start_epoch = 0
+    best_val_accuracy = -1.0
+    best_epoch = 0
+    best_val_metrics: dict[str, Any] = {}
+
+    if resume_from is not None:
+        ckpt = load_checkpoint(
+            resume_from,
+            model=model,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            map_location=target_device,
+        )
+        start_epoch = int(ckpt["epoch"]) + 1
+        best_val_accuracy = float(ckpt.get("best_val_accuracy", -1.0))
+        best_epoch = int(ckpt.get("epoch", 0))
+
+    history: list[dict[str, Any]] = []
+    run_start = time.perf_counter()
+
+    for epoch in range(start_epoch, cfg.epochs):
+        epoch_start = time.perf_counter()
+        if hasattr(train_loader.dataset, "set_epoch"):
+            train_loader.dataset.set_epoch(epoch)
+
+        train_loss, train_acc = _train_one_epoch(
+            model,
+            train_loader,
+            criterion,
+            optimizer,
+            target_device,
+            cfg.grad_clip_norm,
+        )
+        val_metrics = evaluate_model(
+            model, val_loader, device=target_device, criterion=criterion
+        )
+        if scheduler is not None:
+            scheduler.step()
+
+        epoch_seconds = time.perf_counter() - epoch_start
+        current_lr = float(optimizer.param_groups[0]["lr"])
+        val_acc = float(val_metrics["accuracy"])
+
+        history.append(
+            {
+                "epoch": epoch,
+                "train_loss": round(train_loss, 6),
+                "train_accuracy": round(train_acc, 6),
+                "val_loss": round(float(val_metrics["loss"]), 6),
+                "val_accuracy": round(val_acc, 6),
+                "val_macro_f1": round(float(val_metrics["macro_f1"]), 6),
+                "learning_rate": current_lr,
+                "epoch_seconds": round(epoch_seconds, 3),
+            }
+        )
+
+        if val_acc > best_val_accuracy:
+            best_val_accuracy = val_acc
+            best_epoch = epoch
+            best_val_metrics = val_metrics
+            save_checkpoint(
+                exp_dir / "best_model.pt",
+                model=model,
+                optimizer=optimizer,
+                scheduler=scheduler,
+                epoch=epoch,
+                best_val_accuracy=best_val_accuracy,
+                training_config=cfg,
+            )
+
+        save_checkpoint(
+            exp_dir / "last_checkpoint.pt",
+            model=model,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            epoch=epoch,
+            best_val_accuracy=best_val_accuracy,
+            training_config=cfg,
+        )
+
+    elapsed_seconds = time.perf_counter() - run_start
+    if not best_val_metrics and history:
+        best_val_metrics = evaluate_model(
+            model, val_loader, device=target_device, criterion=criterion
+        )
+
+    write_training_history(history, exp_dir / "training_history.csv")
+    write_json_artifact(best_val_metrics, exp_dir / "validation_metrics.json")
+
+    prep_cfg = preprocessing_config or PreprocessingConfig()
+    metadata = build_experiment_metadata(
+        experiment_id=exp_id,
+        training_config=cfg,
+        preprocessing_config=prep_cfg,
+        batch_size=train_loader.batch_size or 1,
+        device=str(target_device),
+        manifest_checksum=manifest_checksum,
+        split_checksum=split_checksum,
+        train_count=len(train_loader.dataset),
+        val_count=len(val_loader.dataset),
+        best_val_accuracy=best_val_accuracy,
+        best_epoch=best_epoch,
+        elapsed_seconds=elapsed_seconds,
+    )
+    write_json_artifact(metadata, exp_dir / "experiment_metadata.json")
+    if best_val_metrics:
+        write_model_card(metadata, best_val_metrics, exp_dir / "model_card.md")
+
+    return {
+        "experiment_dir": str(exp_dir),
+        "best_val_accuracy": best_val_accuracy,
+        "best_epoch": best_epoch,
+        "elapsed_seconds": elapsed_seconds,
+        "history": history,
+        "metadata": metadata,
+    }

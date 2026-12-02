@@ -1,0 +1,54 @@
+# NeuroScan — Implementation Status
+
+**Last reconciled:** 2 December 2026  
+**Source of truth:** repository commits, local test outputs shared by the owner, and GitHub Actions screenshot evidence. Reconfirm after each milestone.
+
+## Completed
+
+- [x] Fresh NeuroScan repository initialized.
+- [x] Python package and project configuration established.
+- [x] Dataset audit and integrity-analysis scripts added.
+- [x] Canonical manifest builder added.
+- [x] Image validation and preprocessing modules added.
+- [x] Manifest-driven PyTorch dataset and DataLoader added.
+- [x] Unit tests added for audit, manifest, validation, preprocessing and loading.
+- [x] Ruff checks passed locally in the latest shared terminal output.
+- [x] Four-class `BaselineCNN` architecture (`src/neuroscan/ml/models/cnn.py`) implemented and tested.
+- [x] Reproducible training engine, checkpointing, and experiment artifact writers (`src/neuroscan/ml/training/`) implemented.
+- [x] Standalone evaluation metrics and held-out test CLI (`src/neuroscan/ml/evaluation/`, `scripts/train_baseline.py`, `scripts/evaluate_checkpoint.py`) implemented.
+- [x] 42 local tests passed in the latest verification run.
+- [x] GitHub package discovery/import CI repair committed as `ca188c5`; repository screenshot showed a green check.
+- [x] Epoch-aware deterministic augmentation seeding (`set_epoch`) implemented and tested.
+- [x] Stratified 80/20 train/validation split utility and `reports/canonical-manifest/train_val_split.json` generated without touching the held-out test set.
+- [x] Specification documents (`PRD.md`, `TRD.md`, `ARCHITECTURE.md`, `DATASET_CARD.md`, `MODEL_CARD_TEMPLATE.md`, `decisions/`) integrated into `docs/`.
+
+## In progress / not yet accepted
+
+- [ ] Confirm CI green status for the exact current main commit after Phase 1 changes.
+- [ ] Verify dataset source/license and attribution.
+- [ ] Run perceptual near-duplicate analysis.
+
+## Not implemented yet
+
+- [ ] CNN baseline architecture and training engine.
+- [ ] Reproduction of archived MobileNetV2 baseline.
+- [ ] ResNet18/EfficientNet comparison.
+- [ ] Model evaluation report and model card populated with reproduced metrics.
+- [ ] Inference module and FastAPI backend.
+- [ ] Next.js frontend.
+- [ ] Grad-CAM integration in the new application.
+- [ ] Knowledge Hub content.
+- [ ] Report export.
+- [ ] Docker Compose and container build checks.
+- [ ] Cloud deployment and cost/resource benchmark.
+
+## Dataset decisions
+
+- Primary: four-class multiclass dataset.
+- Auxiliary: binary dataset excluded from primary training/evaluation.
+- Binary presentation: derive from four-class scores using explicit class names.
+- Patient-level independence and near-duplicate leakage remain unresolved.
+
+## Next implementation milestone
+
+Implement a modular four-class CNN baseline and its tests only after fixing augmentation epoch variation and finalizing the experiment configuration. Training and evaluation must be reproducible and must preserve the held-out test set.
