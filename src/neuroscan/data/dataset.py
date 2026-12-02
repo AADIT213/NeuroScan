@@ -1,6 +1,8 @@
 """Manifest-driven PyTorch dataset for NeuroScan's primary MRI task."""
 
 import csv
+import hashlib
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +26,13 @@ def _as_bool(value: Any) -> bool:
     return str(value).strip().lower() in {"true", "1", "yes"}
 
 
+def _derive_sample_seed(base_seed: int, epoch: int, index: int) -> int:
+    """Derive a deterministic 64-bit per-sample seed from (base_seed, epoch, index)."""
+    payload = f"{base_seed}:{epoch}:{index}".encode()
+    digest = hashlib.blake2b(payload, digest_size=8).digest()
+    return int.from_bytes(digest, "big")
+
+
 class NeuroScanMRIDataset(Dataset):
     """Load eligible primary-task images using the canonical manifest.
 
@@ -31,10 +40,14 @@ class NeuroScanMRIDataset(Dataset):
         manifest_path: Path to canonical_manifest.csv or canonical_manifest.jsonl.
         image_root: Directory against which manifest relative_path values resolve.
             It should contain the Multilabel_classification_dataset folder.
-        split: "train" or "test". Validation is not inferred from the test split.
-        training: Enable training-only augmentation. Must be true only for split=train.
+        split: "train", "val", or "test". Validation is drawn from eligible
+            training-partition records, never from the held-out test split.
+        training: Enable training-only augmentation. Must be true only for split="train".
         preprocessor: Shared preprocessing implementation. If omitted, defaults are used.
-        seed: Base seed for deterministic per-record augmentation.
+        config: Optional PreprocessingConfig used when preprocessor is omitted.
+        seed: Base seed for deterministic epoch-aware augmentation.
+        epoch: Initial epoch index (must be >= 0).
+        allowed_image_ids: Optional subset of image_id values to include.
     """
 
     def __init__(
@@ -47,17 +60,25 @@ class NeuroScanMRIDataset(Dataset):
         preprocessor: ImagePreprocessor | None = None,
         config: PreprocessingConfig | None = None,
         seed: int = 42,
+        epoch: int = 0,
+        allowed_image_ids: Iterable[str] | None = None,
     ) -> None:
-        if split not in {"train", "test"}:
-            raise ValueError("split must be either 'train' or 'test'.")
+        if split not in {"train", "val", "test"}:
+            raise ValueError("split must be 'train', 'val', or 'test'.")
         if training and split != "train":
             raise ValueError("Training augmentation is only allowed for split='train'.")
+        if epoch < 0:
+            raise ValueError("epoch must be non-negative.")
 
         self.manifest_path = Path(manifest_path)
         self.image_root = Path(image_root)
         self.split = split
         self.training = training
         self.seed = seed
+        self.epoch = epoch
+        self.allowed_image_ids = (
+            set(allowed_image_ids) if allowed_image_ids is not None else None
+        )
         self.preprocessor = preprocessor or ImagePreprocessor(config)
 
         if not self.manifest_path.is_file():
@@ -83,8 +104,9 @@ class NeuroScanMRIDataset(Dataset):
         else:
             raise ValueError("Manifest must be a .csv or .jsonl file.")
 
+        manifest_split = "train" if self.split in {"train", "val"} else "test"
         eligibility_field = (
-            "is_training_eligible" if self.split == "train"
+            "is_training_eligible" if manifest_split == "train"
             else "is_evaluation_eligible"
         )
         selected = []
@@ -93,12 +115,17 @@ class NeuroScanMRIDataset(Dataset):
                 continue
             if record.get("task_type") != "multiclass":
                 continue
-            if record.get("split") != self.split:
+            if record.get("split") != manifest_split:
                 continue
             if not _as_bool(record.get(eligibility_field, False)):
                 continue
             if record.get("has_label_conflict") and _as_bool(
                 record.get("has_label_conflict")
+            ):
+                continue
+            if (
+                self.allowed_image_ids is not None
+                and record.get("image_id") not in self.allowed_image_ids
             ):
                 continue
 
@@ -116,6 +143,16 @@ class NeuroScanMRIDataset(Dataset):
         selected.sort(key=lambda item: item["relative_path"])
         return selected
 
+    def set_epoch(self, epoch: int) -> None:
+        """Update the current epoch for deterministic epoch-varying augmentation.
+
+        Note: When used with PyTorch DataLoader, keep ``persistent_workers=False``
+        so worker processes receive the updated epoch at the start of each epoch.
+        """
+        if epoch < 0:
+            raise ValueError("epoch must be non-negative.")
+        self.epoch = epoch
+
     def __len__(self) -> int:
         return len(self.records)
 
@@ -128,9 +165,8 @@ class NeuroScanMRIDataset(Dataset):
                 f"(image_id={record.get('image_id', 'unknown')})"
             )
 
-        # A stable per-record seed makes augmentation reproducible regardless of
-        # DataLoader worker scheduling or sample access order.
-        image_seed = self.seed + index
+        # Derive a deterministic per-record, per-epoch seed without mutating global RNG.
+        image_seed = _derive_sample_seed(self.seed, self.epoch, index)
         array = self.preprocessor(
             image_path,
             training=self.training,

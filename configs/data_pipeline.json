@@ -1,0 +1,9 @@
+{
+  "base_seed": 42,
+  "val_fraction": 0.2,
+  "batch_size": 32,
+  "num_workers": 0,
+  "pin_memory": null,
+  "persistent_workers": false,
+  "preprocessing_config": "configs/preprocessing.json"
+}

@@ -144,3 +144,86 @@ def test_dataset_rejects_empty_eligible_split(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="No eligible"):
         NeuroScanMRIDataset(manifest, root, split="train")
+
+
+def _setup_asymmetric_data(tmp_path: Path) -> tuple[Path, Path]:
+    root = tmp_path / "images_asym"
+    train_dir = root / "Multilabel_classification_dataset" / "Training" / "glioma"
+    test_dir = root / "Multilabel_classification_dataset" / "Testing" / "notumor"
+    train_dir.mkdir(parents=True)
+    test_dir.mkdir(parents=True)
+
+    # Asymmetric image so horizontal flip / rotation produces a distinct tensor.
+    img = Image.new("RGB", (64, 64), (20, 20, 20))
+    for x in range(32):
+        for y in range(64):
+            img.putpixel((x, y), (220, 40, 40))
+    img.save(train_dir / "asym_train.png")
+    img.save(test_dir / "asym_test.png")
+
+    rows = [
+        record(
+            "asym-train-1",
+            "Multilabel_classification_dataset/Training/glioma/asym_train.png",
+            "glioma", 0, "train", True, False,
+        ),
+        record(
+            "asym-test-1",
+            "Multilabel_classification_dataset/Testing/notumor/asym_test.png",
+            "notumor", 2, "test", False, True,
+        ),
+    ]
+    manifest = write_manifest(tmp_path / "asym_manifest.csv", rows)
+    return manifest, root
+
+
+def test_epoch_aware_augmentation_reproducibility_and_variation(tmp_path: Path) -> None:
+    manifest, root = _setup_asymmetric_data(tmp_path)
+    cfg = PreprocessingConfig(
+        image_size=64,
+        horizontal_flip_probability=0.5,
+        rotation_degrees=15.0,
+    )
+    ds_a = NeuroScanMRIDataset(manifest, root, split="train", training=True, config=cfg, seed=42)
+    ds_b = NeuroScanMRIDataset(manifest, root, split="train", training=True, config=cfg, seed=42)
+
+    # Same seed + same epoch + same index -> identical tensor.
+    ds_a.set_epoch(3)
+    ds_b.set_epoch(3)
+    assert torch.equal(ds_a[0][0], ds_b[0][0])
+
+    # Different epochs can produce different augmentations.
+    epoch_tensors = []
+    for epoch in range(6):
+        ds_a.set_epoch(epoch)
+        epoch_tensors.append(ds_a[0][0])
+    assert any(not torch.equal(epoch_tensors[0], t) for t in epoch_tensors[1:])
+
+    # Different seeds produce reproducibly different augmentations.
+    ds_other_seed = NeuroScanMRIDataset(
+        manifest, root, split="train", training=True, config=cfg, seed=99
+    )
+    ds_a.set_epoch(0)
+    ds_other_seed.set_epoch(0)
+    assert not torch.equal(ds_a[0][0], ds_other_seed[0][0])
+
+
+def test_val_and_test_transforms_unchanged_across_epochs(tmp_path: Path) -> None:
+    manifest, root = _setup_asymmetric_data(tmp_path)
+    cfg = PreprocessingConfig(
+        image_size=64,
+        horizontal_flip_probability=0.5,
+        rotation_degrees=15.0,
+    )
+    val_ds = NeuroScanMRIDataset(manifest, root, split="val", training=False, config=cfg, seed=42)
+    test_ds = NeuroScanMRIDataset(manifest, root, split="test", training=False, config=cfg, seed=42)
+
+    val_e0 = val_ds[0][0]
+    val_ds.set_epoch(5)
+    val_e5 = val_ds[0][0]
+    assert torch.equal(val_e0, val_e5)
+
+    test_e0 = test_ds[0][0]
+    test_ds.set_epoch(5)
+    test_e5 = test_ds[0][0]
+    assert torch.equal(test_e0, test_e5)

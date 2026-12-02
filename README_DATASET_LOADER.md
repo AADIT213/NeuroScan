@@ -65,3 +65,20 @@ for images, labels in train_loader:
   patient identifiers in the manifest.
 
 This patch does not train a model or alter original images.
+
+
+## Phase 1 Updates: Epoch-Aware Augmentation & Stratified Split
+
+### Epoch-Aware Deterministic Augmentation
+- `NeuroScanMRIDataset` derives a 64-bit per-sample seed from `(base_seed, epoch, index)` using `hashlib.blake2b`.
+- Call `train_loader.dataset.set_epoch(epoch)` at the start of each training epoch so augmentation varies deterministically across epochs while remaining reproducible for any `(base_seed, epoch, index)`.
+- `persistent_workers` is `False` by default in `DataLoaderConfig` so worker processes receive updated `epoch` values each epoch.
+
+### Stratified Train/Validation Split
+- Generated from eligible `split="train"` records in `reports/canonical-manifest/canonical_manifest.csv` using `scripts/build_train_val_split.py` (default: 80% train / 20% val, `seed=42`).
+- Regenerate with:
+  ```bash
+  python scripts/build_train_val_split.py --manifest reports/canonical-manifest/canonical_manifest.csv --output reports/canonical-manifest/train_val_split.json
+  ```
+- The held-out `test` split (`1,600` images) is never touched during splitting or model selection.
+- Use `create_train_val_test_loaders(...)` with `DataLoaderConfig` (or `configs/data_pipeline.json`) to load `(train_loader, val_loader, test_loader)`.
