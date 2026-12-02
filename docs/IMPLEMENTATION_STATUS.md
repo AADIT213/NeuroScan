@@ -28,6 +28,8 @@
 - [x] Read-only experiment registry/comparison API and frontend Experiment Lab implemented.
 - [x] Phase 7B partial fine-tuning completed: 97.70% validation accuracy, 0.9774 macro F1, and 0.9747 meningioma recall.
 - [x] Phase 7B full fine-tuning completed: 94.75% validation accuracy, 0.9482 macro F1, and 0.9025 meningioma recall.
+- [x] Final validation-selected partial-fine-tuned ResNet18 evaluation completed once on the 1,584-image held-out test split: 94.89% accuracy, 0.9473 macro F1. Meningioma precision/recall/F1 were 0.8806/0.9824/0.9287. The test result was not used for model selection or tuning.
+- [x] Default local application checkpoint configured through `NEUROSCAN_CHECKPOINT_PATH` as `resnet18_partial_ft_v1_20261202/best_model.pt`; BaselineCNN checkpoints remain supported when explicitly configured.
 - [x] Experiment comparison now exposes duration and trainable/total parameter counts.
 - [x] 58 local tests passed in the latest verification run.
 - [x] GitHub package discovery/import CI repair committed as `ca188c5`; repository screenshot showed a green check.
@@ -64,4 +66,4 @@
 
 ## Next implementation milestone
 
-Run follow-up ResNet18 experiments only when resources are available. Select candidates on validation metrics; the held-out test set remains untouched for tuning. Patient-level independence is not established, so results remain educational/research measurements.
+No further tuning is planned for the selected candidate. Any future candidate must use a new experiment and validation-based selection; the held-out test set must not be reused for tuning. Patient-level independence is not established, so results remain educational/research measurements.

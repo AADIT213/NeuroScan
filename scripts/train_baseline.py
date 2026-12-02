@@ -88,7 +88,7 @@ def main() -> None:
             image_size=model_cfg.input_size,
             horizontal_flip_probability=0.5 if bool(raw.get("augmentation", True)) else 0.0,
             rotation_degrees=10.0 if bool(raw.get("augmentation", True)) else 0.0,
-            brightness_jitter=0.0,
+            brightness_jitter=float(raw.get("brightness_jitter", 0.0)),
         ),
     )
     train_loader, val_loader, _ = create_train_val_test_loaders(
@@ -108,6 +108,7 @@ def main() -> None:
         experiment_id=args.experiment_id,
         resume_from=args.resume_from,
         device=args.device,
+        preprocessing_config=loader_cfg.preprocessing,
         manifest_checksum=compute_file_sha256(manifest_path),
         split_checksum=compute_file_sha256(split_path) if split_path.is_file() else None,
     )

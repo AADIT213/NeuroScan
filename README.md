@@ -11,12 +11,12 @@ model inference, explainability and responsible software delivery.
 
 ## Repository status
 
-The baseline four-class CNN has been trained and evaluated, and the local
-FastAPI + Next.js application supports transient end-to-end analysis. The
-selected checkpoint is `artifacts/experiments/baseline_v1_20261202/best_model.pt`.
-Validation accuracy is 90.14% (macro F1 0.9032); held-out test accuracy is
-83.02% (macro F1 0.8270) on 1,584 images. These are research measurements, not
-clinical validation.
+The local FastAPI + Next.js application supports transient end-to-end analysis
+using the selected partial-fine-tuned ResNet18 checkpoint,
+`artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt`. It was
+selected on validation performance (97.70% accuracy, macro F1 0.9774) and then
+evaluated once on the 1,584-image held-out test set (94.89% accuracy, macro F1
+0.9473). These are research measurements, not clinical validation.
 
 ## Experiment Lab
 
@@ -35,15 +35,20 @@ Phase 7B added two independent candidates on the same validation split:
 - Full fine-tuning (`resnet18_full_ft_v1_20261202`): 94.75% accuracy, macro F1
   0.9482, meningioma recall 0.9025, duration 29.6 minutes.
 
-These are validation results and are not directly comparable to the baseline's
-held-out test metrics. The partial candidate was strongest on the validation
-criteria, but no claim of generalisation or clinical performance is made.
+These are validation results and are not directly comparable to held-out test
+metrics. The partial candidate was strongest on the validation criteria. Its
+final held-out test result was measured only after selection and was not used to
+tune weights or select an epoch. The baseline test result (83.02% accuracy,
+macro F1 0.8270) remains preserved as a separate evaluation. No claim of
+generalisation or clinical performance is made; patient-level independence has
+not been established.
 
 Launch and compare experiments with:
 
 ```bash
 python scripts/train_baseline.py --config configs/training_resnet18_frozen.json --experiment-id resnet18_frozen_v1_20261202 --device cpu
 python scripts/compare_experiments.py
+python scripts/evaluate_checkpoint.py --checkpoint artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt --output artifacts/experiments/resnet18_partial_ft_v1_20261202/test_metrics.json --device cpu
 ```
 
 ## Run the application locally
