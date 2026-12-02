@@ -116,9 +116,7 @@ def train_model(
         weight_decay=cfg.weight_decay,
     )
     scheduler = (
-        CosineAnnealingLR(optimizer, T_max=max(1, cfg.epochs))
-        if cfg.use_scheduler
-        else None
+        CosineAnnealingLR(optimizer, T_max=max(1, cfg.epochs)) if cfg.use_scheduler else None
     )
 
     start_epoch = 0
@@ -143,6 +141,8 @@ def train_model(
 
     for epoch in range(start_epoch, cfg.epochs):
         epoch_start = time.perf_counter()
+        # Record the rate used for this epoch before the scheduler advances.
+        current_lr = float(optimizer.param_groups[0]["lr"])
         if hasattr(train_loader.dataset, "set_epoch"):
             train_loader.dataset.set_epoch(epoch)
 
@@ -154,14 +154,11 @@ def train_model(
             target_device,
             cfg.grad_clip_norm,
         )
-        val_metrics = evaluate_model(
-            model, val_loader, device=target_device, criterion=criterion
-        )
+        val_metrics = evaluate_model(model, val_loader, device=target_device, criterion=criterion)
         if scheduler is not None:
             scheduler.step()
 
         epoch_seconds = time.perf_counter() - epoch_start
-        current_lr = float(optimizer.param_groups[0]["lr"])
         val_acc = float(val_metrics["accuracy"])
 
         history.append(
@@ -209,6 +206,9 @@ def train_model(
 
     write_training_history(history, exp_dir / "training_history.csv")
     write_json_artifact(best_val_metrics, exp_dir / "validation_metrics.json")
+    from neuroscan.ml.training.artifacts import write_evaluation_visuals
+
+    write_evaluation_visuals(history, best_val_metrics, exp_dir / "evaluation")
 
     prep_cfg = preprocessing_config or PreprocessingConfig()
     metadata = build_experiment_metadata(
