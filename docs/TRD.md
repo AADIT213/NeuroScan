@@ -86,10 +86,11 @@ The current repository is an ML/data foundation. Do not reorganize the existing 
 
 | Method | Route | Purpose |
 |---|---|---|
-| GET | `/health` | Liveness/readiness; no secrets or sensitive configuration |
-| GET | `/api/v1/model/info` | Model identity, version, class order, input shape and preprocessing ID |
-| POST | `/api/v1/predict` | Validated image upload and four-class result |
-| POST | `/api/v1/explain` | Optional Grad-CAM generation |
+| GET | `/health` | Liveness check; does not imply the ML model is loaded |
+| GET | `/ready` | Readiness check; returns 503 if model checkpoint is unavailable |
+| GET | `/api/v1/model/info` | Model identity, class order, input shape, and educational disclaimer |
+| POST | `/api/v1/predict` | Validated image upload, four-class scores, and derived binary view |
+| POST | `/api/v1/explain` | Grad-CAM heatmap and overlay (`image/png;base64`) |
 | GET | `/api/v1/metrics` | Published metrics with dataset/split/evaluation metadata |
 | GET | `/api/v1/knowledge` | Static knowledge index for MVP |
 

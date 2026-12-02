@@ -18,7 +18,8 @@
 - [x] Standalone evaluation metrics and held-out test CLI (`src/neuroscan/ml/evaluation/`, `scripts/train_baseline.py`, `scripts/evaluate_checkpoint.py`) implemented.
 - [x] Inference module and derived binary score aggregation (`src/neuroscan/ml/inference/`) implemented.
 - [x] Grad-CAM explainability module (`src/neuroscan/ml/explainability/gradcam.py`) implemented.
-- [x] 48 local tests passed in the latest verification run.
+- [x] FastAPI backend (`src/neuroscan/api/`: `/health`, `/ready`, `/api/v1/model/info`, `/api/v1/predict`, `/api/v1/explain`) with lifespan management, bounded chunked upload streaming, `run_in_threadpool` execution, shared `model_lock` concurrency protection, metadata allowlist, and CORS implemented.
+- [x] 58 local tests passed in the latest verification run.
 - [x] GitHub package discovery/import CI repair committed as `ca188c5`; repository screenshot showed a green check.
 - [x] Epoch-aware deterministic augmentation seeding (`set_epoch`) implemented and tested.
 - [x] Stratified 80/20 train/validation split utility and `reports/canonical-manifest/train_val_split.json` generated without touching the held-out test set.

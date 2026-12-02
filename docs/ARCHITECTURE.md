@@ -30,8 +30,8 @@ flowchart LR
 ### Frontend
 Owns navigation, upload interaction, progress/error states, result visualization and knowledge presentation. It must not load PyTorch or reimplement image preprocessing.
 
-### API
-Owns HTTP validation, request limits, Pydantic contracts, orchestration and safe errors. It should not contain model architecture definitions.
+### API (`src/neuroscan/api/`)
+Owns HTTP validation, bounded chunked upload streaming (`_streamed_upload_file`, 64 KiB chunks, `NEUROSCAN_MAX_UPLOAD_BYTES`) into transient temp files (always deleted after use), `run_in_threadpool` execution for synchronous PyTorch inference/Grad-CAM, `threading.Lock` (`model_lock`) serializing shared `InferencePredictor` and `GradCAM` model execution for correctness (while upload streaming and independent API work remain concurrent), explicit public metadata allowlist (`SAFE_METADATA_FIELDS`), Pydantic contracts (`schemas.py`), lifespan model loading (`lifecycle.py`), CORS (`NEUROSCAN_CORS_ORIGINS`), and safe error responses with server-side logging. Exposes `GET /health`, `GET /ready`, `GET /api/v1/model/info`, `POST /api/v1/predict`, and `POST /api/v1/explain`.
 
 ### ML/inference (`src/neuroscan/ml/inference/`)
 Owns safe checkpoint loading (`InferencePredictor.from_checkpoint`), `model_config` and `model_state_dict` metadata validation, deterministic evaluation preprocessing (`ImagePreprocessor(..., training=False)`), four-class `BaselineCNN` inference under `model.eval()` and `torch.inference_mode()`, derived binary score aggregation (`derive_binary_scores`: `tumor = glioma + meningioma + pituitary`, `no_tumor = notumor`), and educational disclaimers.
