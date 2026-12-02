@@ -33,8 +33,11 @@ Owns navigation, upload interaction, progress/error states, result visualization
 ### API
 Owns HTTP validation, request limits, Pydantic contracts, orchestration and safe errors. It should not contain model architecture definitions.
 
-### ML/inference
-Owns model loading, artifact metadata validation, canonical preprocessing, prediction, binary aggregation and optional Grad-CAM.
+### ML/inference (`src/neuroscan/ml/inference/`)
+Owns safe checkpoint loading (`InferencePredictor.from_checkpoint`), `model_config` and `model_state_dict` metadata validation, deterministic evaluation preprocessing (`ImagePreprocessor(..., training=False)`), four-class `BaselineCNN` inference under `model.eval()` and `torch.inference_mode()`, derived binary score aggregation (`derive_binary_scores`: `tumor = glioma + meningioma + pituitary`, `no_tumor = notumor`), and educational disclaimers.
+
+### Explainability (`src/neuroscan/ml/explainability/`)
+Owns `GradCAM`, which attaches forward and backward hooks to the final convolutional layer of `BaselineCNN` (`features[-1][0]`), computes class-specific normalized heatmaps (safely returning zeros on zero gradients/activations), resizes to original image dimensions, and generates an RGB overlay. Hooks are always removed after each call. Grad-CAM is a visualization of model attention, not proof of pathology.
 
 ### Offline research
 Owns training, validation, evaluation, experiment records, model cards and artifact creation. It must not be imported as a side effect of starting the API.
