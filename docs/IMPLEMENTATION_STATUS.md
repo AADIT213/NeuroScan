@@ -30,7 +30,6 @@
 
 ## Not implemented yet
 
-- [ ] CNN baseline architecture and training engine.
 - [ ] Reproduction of archived MobileNetV2 baseline.
 - [ ] ResNet18/EfficientNet comparison.
 - [ ] Model evaluation report and model card populated with reproduced metrics.

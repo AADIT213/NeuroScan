@@ -1,11 +1,11 @@
 from pathlib import Path
 
 import torch
+from neuroscan.ml.models.cnn import BaselineCNN
 from torch.utils.data import DataLoader, TensorDataset
 
 from neuroscan.ml.config import ModelConfig, TrainingConfig
 from neuroscan.ml.evaluation.evaluator import evaluate_model
-from neuroscan.ml.models.cnn import BaselineCNN
 from neuroscan.ml.training.trainer import set_deterministic_seed, train_model
 
 
