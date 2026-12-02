@@ -17,6 +17,8 @@ venv/
 datasets/
 artifacts/
 models/
+!src/neuroscan/ml/models/
+!src/neuroscan/ml/models/*.py
 *.pth
 *.pt
 *.ckpt
