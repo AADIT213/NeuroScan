@@ -1,8 +1,8 @@
 import pytest
 import torch
+from neuroscan.ml.models.cnn import BaselineCNN
 
 from neuroscan.ml.config import ModelConfig
-from neuroscan.ml.models.cnn import BaselineCNN
 
 
 def test_baseline_cnn_output_shape_and_parameters() -> None:

@@ -4,9 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
+from neuroscan.ml.models.cnn import BaselineCNN
+
 from neuroscan.data.loaders import DataLoaderConfig, create_train_val_test_loaders
 from neuroscan.ml.evaluation.evaluator import evaluate_model
-from neuroscan.ml.models.cnn import BaselineCNN
 from neuroscan.ml.training.artifacts import write_json_artifact
 from neuroscan.ml.training.checkpointing import load_checkpoint, model_config_from_checkpoint
 from neuroscan.ml.training.trainer import resolve_device

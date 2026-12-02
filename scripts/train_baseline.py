@@ -4,10 +4,11 @@ import argparse
 import json
 from pathlib import Path
 
-from neuroscan.data.loaders import DataLoaderConfig, create_train_val_test_loaders
 from neuroscan.data.splits import compute_file_sha256
-from neuroscan.ml.config import ModelConfig, TrainingConfig
 from neuroscan.ml.models.cnn import BaselineCNN
+
+from neuroscan.data.loaders import DataLoaderConfig, create_train_val_test_loaders
+from neuroscan.ml.config import ModelConfig, TrainingConfig
 from neuroscan.ml.training.trainer import train_model
 
 
