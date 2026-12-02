@@ -9,7 +9,7 @@ from neuroscan.data.dataset import EXPECTED_LABELS
 from neuroscan.data.preprocessing import ImagePreprocessor, PreprocessingConfig
 from neuroscan.ml.config import ModelConfig
 from neuroscan.ml.inference.binary import derive_binary_scores
-from neuroscan.ml.models.cnn import BaselineCNN
+from neuroscan.ml.models.factory import build_model
 from neuroscan.ml.training.trainer import resolve_device
 
 EDUCATIONAL_DISCLAIMER = (
@@ -27,7 +27,7 @@ class InferencePredictor:
 
     def __init__(
         self,
-        model: BaselineCNN,
+        model: torch.nn.Module,
         *,
         device: torch.device,
         preprocessor: ImagePreprocessor,
@@ -79,7 +79,7 @@ class InferencePredictor:
                 f"Expected {len(EXPECTED_LABELS)} classes, got {model_cfg.num_classes}."
             )
 
-        model = BaselineCNN(model_cfg).to(target_device)
+        model = build_model(model_cfg).to(target_device)
         try:
             model.load_state_dict(checkpoint["model_state_dict"])
         except RuntimeError as exc:

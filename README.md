@@ -18,6 +18,23 @@ Validation accuracy is 90.14% (macro F1 0.9032); held-out test accuracy is
 83.02% (macro F1 0.8270) on 1,584 images. These are research measurements, not
 clinical validation.
 
+## Experiment Lab
+
+The initial transfer-learning candidate is `resnet18_frozen_v1_20261202`. It
+uses ImageNet pretrained ResNet18 weights, a frozen feature extractor, the
+canonical 4,344/1,085 train/validation split, and five CPU epochs. Its best
+validation accuracy was 88.76% and macro F1 was 0.8878; meningioma
+precision/recall/F1 were 0.8346/0.7653/0.7985. The BaselineCNN reference and
+its artifacts were preserved. The held-out test set is not used for candidate
+selection. Results are not calibrated probabilities or clinical evidence.
+
+Launch and compare experiments with:
+
+```bash
+python scripts/train_baseline.py --config configs/training_resnet18_frozen.json --experiment-id resnet18_frozen_v1_20261202 --device cpu
+python scripts/compare_experiments.py
+```
+
 ## Run the application locally
 
 Copy `.env.example` to `.env` and set `NEUROSCAN_CHECKPOINT_PATH` to the

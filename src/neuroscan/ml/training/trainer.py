@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 import torch
 from torch import nn
-from torch.optim import AdamW
+from torch.optim import Adam, AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from torch.utils.data import DataLoader
 
@@ -109,14 +109,22 @@ def train_model(
     exp_dir = Path(output_dir) / exp_id
     exp_dir.mkdir(parents=True, exist_ok=True)
 
-    criterion = nn.CrossEntropyLoss()
-    optimizer = AdamW(
+    class_weights = (
+        torch.tensor(cfg.class_weights, dtype=torch.float32, device=target_device)
+        if cfg.class_weights is not None
+        else None
+    )
+    criterion = nn.CrossEntropyLoss(weight=class_weights)
+    optimizer_cls = Adam if cfg.optimizer == "Adam" else AdamW
+    optimizer = optimizer_cls(
         model.parameters(),
         lr=cfg.learning_rate,
         weight_decay=cfg.weight_decay,
     )
     scheduler = (
-        CosineAnnealingLR(optimizer, T_max=max(1, cfg.epochs)) if cfg.use_scheduler else None
+        CosineAnnealingLR(optimizer, T_max=max(1, cfg.epochs))
+        if cfg.use_scheduler and cfg.scheduler != "None"
+        else None
     )
 
     start_epoch = 0
@@ -137,6 +145,7 @@ def train_model(
         best_epoch = int(ckpt.get("epoch", 0))
 
     history: list[dict[str, Any]] = []
+    no_improvement = 0
     run_start = time.perf_counter()
 
     for epoch in range(start_epoch, cfg.epochs):
@@ -187,6 +196,9 @@ def train_model(
                 best_val_accuracy=best_val_accuracy,
                 training_config=cfg,
             )
+            no_improvement = 0
+        else:
+            no_improvement += 1
 
         save_checkpoint(
             exp_dir / "last_checkpoint.pt",
@@ -197,6 +209,11 @@ def train_model(
             best_val_accuracy=best_val_accuracy,
             training_config=cfg,
         )
+        if (
+            cfg.early_stopping_patience is not None
+            and no_improvement >= cfg.early_stopping_patience
+        ):
+            break
 
     elapsed_seconds = time.perf_counter() - run_start
     if not best_val_metrics and history:
@@ -224,6 +241,8 @@ def train_model(
         best_val_accuracy=best_val_accuracy,
         best_epoch=best_epoch,
         elapsed_seconds=elapsed_seconds,
+        pretrained_loaded=getattr(model, "pretrained_loaded", None),
+        pretrained_error=getattr(model, "pretrained_error", None),
     )
     write_json_artifact(metadata, exp_dir / "experiment_metadata.json")
     if best_val_metrics:

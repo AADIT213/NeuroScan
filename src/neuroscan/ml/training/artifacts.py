@@ -58,6 +58,8 @@ def build_experiment_metadata(
     best_val_accuracy: float,
     best_epoch: int,
     elapsed_seconds: float,
+    pretrained_loaded: bool | None = None,
+    pretrained_error: str | None = None,
 ) -> dict[str, Any]:
     """Build structured experiment metadata dictionary."""
     return {
@@ -73,7 +75,14 @@ def build_experiment_metadata(
         ],
         "preprocessing_config": asdict(preprocessing_config),
         "training_seed": training_config.seed,
-        "optimizer": "AdamW",
+        "optimizer": training_config.optimizer,
+        "scheduler": training_config.scheduler,
+        "augmentation": training_config.augmentation,
+        "class_weights": training_config.class_weights,
+        "early_stopping_patience": training_config.early_stopping_patience,
+        "pretrained_requested": training_config.model.pretrained,
+        "pretrained_loaded": pretrained_loaded,
+        "pretrained_error": pretrained_error,
         "learning_rate": training_config.learning_rate,
         "weight_decay": training_config.weight_decay,
         "batch_size": batch_size,

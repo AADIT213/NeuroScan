@@ -21,6 +21,11 @@
 - [x] FastAPI backend (`src/neuroscan/api/`: `/health`, `/ready`, `/api/v1/model/info`, `/api/v1/predict`, `/api/v1/explain`) with environment-configured checkpoint loading, bounded chunked upload streaming, `run_in_threadpool` execution, shared `model_lock` concurrency protection, metadata allowlist, and CORS implemented.
 - [x] Baseline experiment `baseline_v1_20261202` trained for 10 epochs on CPU; validation accuracy 90.14% / macro F1 0.9032 and held-out test accuracy 83.02% / macro F1 0.8270.
 - [x] Next.js analysis, results, explainability, transient multi-scan session history, filtering/sorting/comparison, analytics, and downloadable actual-result reports implemented.
+- [x] Phase 6 committed as `f2f6635` (`feat(app): complete NeuroScan end-to-end workflow`).
+- [x] ResNet18 transfer learning, checkpoint reconstruction, and architecture-aware Grad-CAM implemented.
+- [x] Configurable optimizer, scheduler, augmentation, class weights, and early stopping added with baseline defaults preserved.
+- [x] Initial frozen ResNet18 experiment `resnet18_frozen_v1_20261202`: validation accuracy 88.76%, macro F1 0.8878; meningioma precision 0.8346, recall 0.7653, F1 0.7985.
+- [x] Read-only experiment registry/comparison API and frontend Experiment Lab implemented.
 - [x] 58 local tests passed in the latest verification run.
 - [x] GitHub package discovery/import CI repair committed as `ca188c5`; repository screenshot showed a green check.
 - [x] Epoch-aware deterministic augmentation seeding (`set_epoch`) implemented and tested.
@@ -37,7 +42,7 @@
 
 - [x] CNN baseline architecture and training engine.
 - [ ] Reproduction of archived MobileNetV2 baseline.
-- [ ] ResNet18/EfficientNet comparison.
+- [ ] Full ResNet18 fine-tuning and augmentation/class-weight follow-up experiments.
 - [x] Model evaluation report and model card populated with reproduced metrics.
 - [x] Inference module and FastAPI backend.
 - [x] Next.js frontend.
@@ -56,4 +61,4 @@
 
 ## Next implementation milestone
 
-Implement a modular four-class CNN baseline and its tests only after fixing augmentation epoch variation and finalizing the experiment configuration. Training and evaluation must be reproducible and must preserve the held-out test set.
+Run follow-up ResNet18 experiments only when resources are available. Select candidates on validation metrics; the held-out test set remains untouched for tuning. Patient-level independence is not established, so results remain educational/research measurements.

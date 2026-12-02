@@ -10,7 +10,6 @@ from torch import nn
 
 from neuroscan.data.dataset import EXPECTED_LABELS
 from neuroscan.data.preprocessing import ImagePreprocessor
-from neuroscan.ml.models.cnn import BaselineCNN
 
 GRADCAM_DISCLAIMER = (
     "Grad-CAM visualizes regions of model attention. It is not proof of the "
@@ -28,12 +27,21 @@ def _apply_heat_colormap(heatmap: np.ndarray) -> np.ndarray:
     return (rgb * 255.0).astype(np.uint8)
 
 
+def _default_target_layer(model: nn.Module) -> nn.Module:
+    """Select a final convolutional layer for supported NeuroScan models."""
+    if hasattr(model, "cam_target_layer"):
+        return model.cam_target_layer
+    if hasattr(model, "features"):
+        return model.features[-1][0]
+    raise ValueError("Cannot select a Grad-CAM target layer for this model.")
+
+
 class GradCAM:
-    """Class-specific Grad-CAM targeting the final convolutional layer of BaselineCNN."""
+    """Class-specific Grad-CAM for supported NeuroScan classifiers."""
 
     def __init__(
         self,
-        model: BaselineCNN,
+        model: nn.Module,
         *,
         target_layer: nn.Module | None = None,
         preprocessor: ImagePreprocessor | None = None,
@@ -41,13 +49,12 @@ class GradCAM:
     ) -> None:
         self.model = model
         self.model.eval()
-        self.target_layer = target_layer or model.features[-1][0]
+        self.target_layer = target_layer or _default_target_layer(model)
         self.preprocessor = preprocessor or ImagePreprocessor()
         self.device = torch.device(device)
         self._ordered_classes = [
             name for name, _ in sorted(EXPECTED_LABELS.items(), key=lambda kv: kv[1])
         ]
-
     def _resolve_target_index(
         self, logits: torch.Tensor, target_class: int | str | None
     ) -> int:

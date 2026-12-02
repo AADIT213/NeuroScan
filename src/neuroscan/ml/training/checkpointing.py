@@ -70,4 +70,5 @@ def model_config_from_checkpoint(checkpoint: dict[str, Any]) -> ModelConfig:
     raw = checkpoint.get("model_config", {})
     if "channels" in raw and isinstance(raw["channels"], list):
         raw = {**raw, "channels": tuple(raw["channels"])}
+    raw.pop("architecture", None) if not raw.get("architecture") else None
     return ModelConfig(**raw)
