@@ -16,7 +16,7 @@ venv/
 /data/
 datasets/
 artifacts/
-models/
+/models/
 *.pth
 *.pt
 *.ckpt
