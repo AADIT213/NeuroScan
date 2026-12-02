@@ -1,8 +1,8 @@
 """Deterministic evaluation and configurable training image preprocessing."""
 
+import random
 from dataclasses import dataclass
 from pathlib import Path
-import random
 
 import numpy as np
 from PIL import Image, ImageEnhance, ImageOps
