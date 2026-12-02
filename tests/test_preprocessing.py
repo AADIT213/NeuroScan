@@ -1,9 +1,8 @@
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-
 from neuroscan.data.preprocessing import ImagePreprocessor, PreprocessingConfig
+from PIL import Image
 
 
 def make_image(path: Path, size: tuple[int, int] = (80, 60)) -> Path:

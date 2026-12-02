@@ -3,10 +3,9 @@ from pathlib import Path
 
 import pytest
 import torch
-from PIL import Image
-
 from neuroscan.data.dataset import NeuroScanMRIDataset
 from neuroscan.data.preprocessing import PreprocessingConfig
+from PIL import Image
 
 FIELDS = [
     "image_id", "relative_path", "dataset_id", "task_type", "label",
