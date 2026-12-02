@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from PIL import Image
-
 from scripts.audit_dataset import build_report, infer_split_and_class
 
 
