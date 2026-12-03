@@ -1,14 +1,14 @@
 ﻿import json
 from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn.functional as F
-import numpy as np
 from sklearn.metrics import (
     accuracy_score,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
 )
 
 from neuroscan.data.loaders import (
@@ -21,7 +21,6 @@ from neuroscan.ml.training.checkpointing import (
     model_config_from_checkpoint,
 )
 from neuroscan.ml.training.trainer import resolve_device
-
 
 CHECKPOINT = Path(
     "artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt"

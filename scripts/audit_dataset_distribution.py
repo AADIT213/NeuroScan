@@ -210,7 +210,12 @@ def main() -> None:
                     (train_summary["std"] ** 2 + test_summary["std"] ** 2) / 2.0
                 )
             smd = None
-            if pooled_std and pooled_std > 0 and train_summary["mean"] is not None and test_summary["mean"] is not None:
+            if (
+    pooled_std
+    and pooled_std > 0
+    and train_summary["mean"] is not None
+    and test_summary["mean"] is not None
+):
                 smd = (test_summary["mean"] - train_summary["mean"]) / pooled_std
 
             class_result["Training"][field] = train_summary
@@ -250,7 +255,13 @@ def main() -> None:
     print("\nKey Training vs Testing comparisons (means and standardized differences):")
     for label in CLASSES:
         print(f"\n{label}")
-        for field in ("aspect_ratio", "gray_mean", "gray_std", "dynamic_range_p01_p99", "entropy_bits"):
+        for field in (
+    "aspect_ratio",
+    "gray_mean",
+    "gray_std",
+    "dynamic_range_p01_p99",
+    "entropy_bits",
+):
             comparison = summary["classes"][label]["distribution_comparison"][field]
             print(
                 f"  {field}: delta={comparison['testing_minus_training_mean']}, "

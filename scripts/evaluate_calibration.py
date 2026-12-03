@@ -2,11 +2,12 @@
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
-from matplotlib import pyplot as plt
 import numpy as np
 import torch
 import torch.nn.functional as F
+from matplotlib import pyplot as plt
 
 from neuroscan.data.dataset import EXPECTED_LABELS
 from neuroscan.data.loaders import (
@@ -19,7 +20,6 @@ from neuroscan.ml.training.checkpointing import (
     model_config_from_checkpoint,
 )
 from neuroscan.ml.training.trainer import resolve_device
-
 
 CHECKPOINT = Path(
     "artifacts/experiments/"
@@ -224,7 +224,6 @@ def main():
 
         x = [item["mean_confidence"] for item in bins_data]
         y = [item["accuracy"] for item in bins_data]
-        sizes = [item["count"] for item in bins_data]
 
         ax.plot([0, 1], [0, 1], linestyle="--", label="Perfect calibration")
         ax.plot(x, y, marker="o", label="Observed calibration")

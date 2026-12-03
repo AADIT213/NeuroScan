@@ -10,7 +10,7 @@ from neuroscan.ml.models.factory import build_model
 
 
 def _evaluation_script():
-    path = Path("scripts/evaluate_checkpoint.py")
+    path = Path(__file__).resolve().parents[1] / "scripts" / "evaluate_checkpoint.py"
     spec = importlib.util.spec_from_file_location("evaluate_checkpoint", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)

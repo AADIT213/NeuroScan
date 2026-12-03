@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 import torch
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 from torch.utils.data import DataLoader
 
 from neuroscan.data.dataset import EXPECTED_LABELS, NeuroScanMRIDataset
@@ -94,7 +94,7 @@ def make_contact_sheet(rows, image_root, output_path, limit):
         draw.text((x + 8, y + 215), filename[:34], fill="black")
         draw.text(
             (x + 8, y + 235),
-            f"True: glioma | Pred: meningioma",
+            "True: glioma | Pred: meningioma",
             fill=(150, 0, 0),
         )
         draw.text(
