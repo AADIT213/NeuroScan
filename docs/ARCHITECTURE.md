@@ -1,103 +1,139 @@
-# NeuroScan — Architecture Overview
+# NeuroScan Architecture
 
-**Version:** 1.0  
-**Status:** Proposed target architecture; current implementation status is recorded separately.
+## 1. System overview
 
-## 1. Architecture direction
-
-NeuroScan uses a modular monolith approach. The frontend, API and offline ML workflow have clear boundaries, but the project does not begin with microservices, a database, Redis, message queues or Kubernetes.
-
-## 2. System context
-
-```mermaid
-flowchart LR
-    U[Educational user / developer] --> FE[Next.js web application]
-    FE --> API[FastAPI versioned API]
-    API --> IN[Image intake and validation]
-    IN --> PRE[Canonical preprocessing]
-    PRE --> INF[PyTorch inference module]
-    INF --> OUT[Typed prediction result]
-    OUT --> FE
-    FE --> KH[Curated Knowledge Hub]
-    DEV[ML developer] --> TRAIN[Offline training and evaluation]
-    TRAIN --> ART[Versioned model artifact + metadata]
-    ART --> INF
-    CI[GitHub Actions] --> QA[Lint, tests and build checks]
-```
-
-## 3. Runtime boundaries
-
-### Frontend
-Owns navigation, upload interaction, progress/error states, result visualization and knowledge presentation. It must not load PyTorch or reimplement image preprocessing.
-
-### API (`src/neuroscan/api/`)
-Owns HTTP validation, bounded chunked upload streaming (`_streamed_upload_file`, 64 KiB chunks, `NEUROSCAN_MAX_UPLOAD_BYTES`) into transient temp files (always deleted after use), `run_in_threadpool` execution for synchronous PyTorch inference/Grad-CAM, `threading.Lock` (`model_lock`) serializing shared `InferencePredictor` and `GradCAM` model execution for correctness (while upload streaming and independent API work remain concurrent), explicit public metadata allowlist (`SAFE_METADATA_FIELDS`), Pydantic contracts (`schemas.py`), lifespan model loading (`lifecycle.py`), CORS (`NEUROSCAN_CORS_ORIGINS`), and safe error responses with server-side logging. Exposes `GET /health`, `GET /ready`, `GET /api/v1/model/info`, `POST /api/v1/predict`, and `POST /api/v1/explain`.
-
-### ML/inference (`src/neuroscan/ml/inference/`)
-Owns safe checkpoint loading (`InferencePredictor.from_checkpoint`), `model_config` and `model_state_dict` metadata validation, deterministic evaluation preprocessing (`ImagePreprocessor(..., training=False)`), four-class `BaselineCNN` inference under `model.eval()` and `torch.inference_mode()`, derived binary score aggregation (`derive_binary_scores`: `tumor = glioma + meningioma + pituitary`, `no_tumor = notumor`), and educational disclaimers.
-
-### Explainability (`src/neuroscan/ml/explainability/`)
-Owns `GradCAM`, which attaches forward and backward hooks to the final convolutional layer of `BaselineCNN` (`features[-1][0]`), computes class-specific normalized heatmaps (safely returning zeros on zero gradients/activations), resizes to original image dimensions, and generates an RGB overlay. Hooks are always removed after each call. Grad-CAM is a visualization of model attention, not proof of pathology.
-
-### Offline research
-Owns training, validation, evaluation, experiment records, model cards and artifact creation. It must not be imported as a side effect of starting the API.
-
-### Knowledge content
-Owns curated educational material and references. It must not infer medical facts from model predictions.
-
-## 4. Prediction data flow
-
-1. Browser submits a supported image.
-2. API applies byte/type limits and decode validation.
-3. Preprocessing applies the versioned RGB/size/normalization contract.
-4. Inference loads the approved model artifact and verifies metadata.
-5. Model produces four logits.
-6. Softmax produces four model scores.
-7. Binary view is derived using named classes.
-8. Optional Grad-CAM is generated separately.
-9. API returns a typed response with request/model/preprocessing metadata and safety wording.
-10. Frontend displays scores and caveats together.
-
-## 5. Data and model lineage
-
-Every experiment records dataset manifest identity, split policy, class order, preprocessing configuration, seed, model architecture, library versions, metrics, source commit and artifact checksum. Model releases are not silently overwritten.
-
-## 6. Proposed repository evolution
-
-The repository currently contains the initial Python package, scripts, tests, configs and docs. Evolve toward this structure gradually:
+NeuroScan is organised as a modular Python ML/backend package and a separate Next.js frontend.
 
 ```text
-NeuroScan/
-├── src/neuroscan/
-│   ├── data/
-│   ├── ml/
-│   │   ├── models/
-│   │   ├── training/
-│   │   ├── evaluation/
-│   │   └── inference/
-│   ├── api/
-│   └── core/
-├── frontend/
-├── configs/
-├── scripts/
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── fixtures/
-├── docs/
-│   ├── decisions/
-│   ├── PRD.md
-│   ├── TRD.md
-│   ├── ARCHITECTURE.md
-│   ├── DATASET_CARD.md
-│   └── MODEL_CARD_TEMPLATE.md
-├── .github/workflows/
-├── docker-compose.yml
-└── pyproject.toml
+Browser
+  |
+  v
+Next.js frontend (frontend/)
+  |
+  | HTTP / multipart image upload
+  v
+FastAPI application (src/neuroscan/api/)
+  |
+  +--> lifecycle: load checkpoint once at application startup
+  |
+  +--> inference predictor
+  |      |
+  |      +--> image validation and preprocessing
+  |      +--> ResNet18 classifier
+  |      +--> class scores and derived binary scores
+  |
+  +--> Grad-CAM service
+  |      |
+  |      +--> selected ResNet layer (layer3 or layer4)
+  |      +--> heatmap and overlay
+  |
+  +--> experiment metadata and artefact endpoints
 ```
 
-Do not create empty folders for every future feature. Add a package when its first real implementation is ready.
+The frontend and backend are independently started applications. The frontend communicates with the FastAPI origin configured by `NEXT_PUBLIC_API_BASE_URL`.
 
-## 7. Security boundaries
+## 2. Python package responsibilities
 
-Uploaded images are transient by default. No patient history, DICOM metadata or personal identifiers are persisted in MVP. Logs carry request IDs and operational metadata only. Secrets are environment-provided. Model outputs are educational and non-diagnostic.
+### `neuroscan.data`
+
+- Reads the canonical dataset manifest.
+- Applies dataset/task eligibility rules and label-conflict handling.
+- Builds deterministic stratified train/validation splits from eligible training data.
+- Keeps the held-out test partition separate from training and validation.
+- Validates image inputs and applies deterministic preprocessing.
+- Applies augmentation only to training samples.
+
+### `neuroscan.ml`
+
+- Defines supported model architectures, including `BaselineCNN` and `ResNet18`.
+- Stores model and training configuration.
+- Trains models and saves checkpoints/experiment artefacts.
+- Reconstructs inference architecture from checkpoint metadata.
+- Performs prediction and derives binary score aggregates.
+- Generates Grad-CAM heatmaps and overlays.
+- Lists, retrieves, and compares experiment records.
+
+### `neuroscan.api`
+
+- `app.py`: FastAPI application factory and application assembly.
+- `config.py`: environment-driven API settings.
+- `lifecycle.py`: application startup model loading and shared model state.
+- `routes.py`: operational, prediction, explainability and experiment routes.
+- `schemas.py`: Pydantic response contracts.
+
+The checkpoint and model are loaded during application lifecycle startup, rather than reloaded for every request. Prediction and Grad-CAM operations share a model lock.
+
+## 3. Image preprocessing
+
+The recorded production preprocessing configuration is:
+
+1. Apply EXIF orientation.
+2. Convert the image to RGB.
+3. During training only, apply configured augmentation.
+4. Pad the image to a square rather than stretching it.
+5. Resize to 224 × 224 using bilinear interpolation.
+6. Convert pixel values to the tensor range and normalise using ImageNet channel statistics:
+   - Mean: `(0.485, 0.456, 0.406)`
+   - Standard deviation: `(0.229, 0.224, 0.225)`
+7. Return a channel-first float tensor.
+
+The production experiment metadata records horizontal flip probability 0.5 and rotation up to 10 degrees. The production inference path uses deterministic preprocessing without training augmentation.
+
+## 4. Model and class order
+
+The retained production model is a ResNet18 with a four-class output head. Its recorded configuration uses pretrained weights, a frozen backbone with layer 4 unfrozen for fine-tuning, and 224 × 224 RGB input.
+
+Class index mapping:
+
+| Index | Class |
+|---:|---|
+| 0 | glioma |
+| 1 | meningioma |
+| 2 | notumor |
+| 3 | pituitary |
+
+## 5. Training and checkpoint selection
+
+Training uses the configured optimizer and scheduler. The production experiment records AdamW, CosineAnnealingLR, seed 42, batch size 16, and five epochs.
+
+The current trainer implementation computes the validation checkpoint-selection score as:
+
+`0.60 × glioma recall + 0.40 × macro F1`
+
+The checkpoint with the highest score is retained as `best_model.pt`. The held-out test set is excluded from training, checkpoint selection, and model tuning.
+
+## 6. Inference and score semantics
+
+The prediction API returns:
+- predicted class;
+- score associated with the predicted class;
+- four class Softmax scores;
+- derived binary score aggregates;
+- allowlisted model metadata;
+- educational disclaimer.
+
+The binary aggregation groups the three tumour labels against `notumor`. These are arithmetic score aggregates and are not calibrated probabilities or clinical risk estimates.
+
+## 7. Explainability
+
+The explainability endpoint supports `layer3` and `layer4` target layers for the ResNet-style model. It returns PNG heatmap and overlay images encoded as Base64.
+
+Grad-CAM is an exploratory visualisation. It does not establish that the highlighted region caused the prediction, and it is not validated tumour segmentation or localisation.
+
+## 8. API safety and operational behaviour
+
+- Uploads are streamed in bounded chunks to a temporary file.
+- Temporary upload files are removed after request processing.
+- Empty uploads and oversized uploads are rejected.
+- Image validation errors are returned as client errors.
+- Public model metadata is filtered through an allowlist.
+- `/health` reports service liveness only.
+- `/ready` indicates whether the model is available for inference.
+- The default upload limit is 10 MiB.
+- The default CORS origin is `http://localhost:3000`.
+
+## 9. Frontend behaviour
+
+The frontend uses Next.js App Router and exposes Dashboard, MRI Analysis, Prediction Results, Explainability, History & Analytics, and Experiment Lab routes. It can show an unavailable state when the backend is offline. The landing-page MRI demonstration card is static and illustrative, not a live model prediction.
+
+The frontend documentation states that uploaded images are held in in-memory browser session state and are not persisted in browser storage.

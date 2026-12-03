@@ -135,28 +135,44 @@ def train_model(
             lr=cfg.learning_rate,
             weight_decay=cfg.weight_decay,
         )
-    scheduler = (
-        CosineAnnealingLR(optimizer, T_max=max(1, cfg.epochs))
-        if cfg.use_scheduler and cfg.scheduler != "None"
-        else None
-    )
+    # A resumed experiment starts a NEW scheduler phase. Restoring the original
+    # scheduler state would continue its old cosine curve past T_max, potentially
+    # leaving the LR at zero and then increasing it again.
+    scheduler = None
 
     start_epoch = 0
     best_val_accuracy = -1.0
-    best_epoch = 0
+    best_selection_score = -1.0
+    best_epoch = -1
     best_val_metrics: dict[str, Any] = {}
 
     if resume_from is not None:
+        # Restore model and optimizer moments, but deliberately do not restore the
+        # old scheduler state. The continuation gets a fresh cosine schedule.
         ckpt = load_checkpoint(
             resume_from,
             model=model,
             optimizer=optimizer,
-            scheduler=scheduler,
+            scheduler=None,
             map_location=target_device,
         )
         start_epoch = int(ckpt["epoch"]) + 1
-        best_val_accuracy = float(ckpt.get("best_val_accuracy", -1.0))
-        best_epoch = int(ckpt.get("epoch", 0))
+        best_val_accuracy = -1.0
+        best_epoch = -1
+
+    remaining_epochs = max(1, cfg.epochs - start_epoch)
+    if cfg.use_scheduler and cfg.scheduler != "None":
+        # Reapply configured base rates after optimizer restoration.
+        if cfg.backbone_learning_rate is not None and cfg.head_learning_rate is not None:
+            for group_index, group in enumerate(optimizer.param_groups):
+                group["lr"] = (
+                    cfg.backbone_learning_rate if group_index == 0
+                    else cfg.head_learning_rate
+                )
+        else:
+            for group in optimizer.param_groups:
+                group["lr"] = cfg.learning_rate
+        scheduler = CosineAnnealingLR(optimizer, T_max=remaining_epochs)
 
     history: list[dict[str, Any]] = []
     no_improvement = 0
@@ -183,6 +199,11 @@ def train_model(
 
         epoch_seconds = time.perf_counter() - epoch_start
         val_acc = float(val_metrics["accuracy"])
+        glioma_recall = float(val_metrics["per_class"]["glioma"]["recall"])
+        macro_f1 = float(val_metrics["macro_f1"])
+        # Balanced selection: improve glioma sensitivity without ignoring overall
+        # four-class quality. The held-out test set is never used here.
+        selection_score = 0.60 * glioma_recall + 0.40 * macro_f1
 
         history.append(
             {
@@ -191,13 +212,16 @@ def train_model(
                 "train_accuracy": round(train_acc, 6),
                 "val_loss": round(float(val_metrics["loss"]), 6),
                 "val_accuracy": round(val_acc, 6),
-                "val_macro_f1": round(float(val_metrics["macro_f1"]), 6),
+                "val_macro_f1": round(macro_f1, 6),
+                "val_glioma_recall": round(glioma_recall, 6),
+                "val_selection_score": round(selection_score, 6),
                 "learning_rate": current_lr,
                 "epoch_seconds": round(epoch_seconds, 3),
             }
         )
 
-        if val_acc > best_val_accuracy:
+        if selection_score > best_selection_score:
+            best_selection_score = selection_score
             best_val_accuracy = val_acc
             best_epoch = epoch
             best_val_metrics = val_metrics
@@ -269,6 +293,7 @@ def train_model(
     return {
         "experiment_dir": str(exp_dir),
         "best_val_accuracy": best_val_accuracy,
+        "best_selection_score": best_selection_score,
         "best_epoch": best_epoch,
         "elapsed_seconds": elapsed_seconds,
         "history": history,

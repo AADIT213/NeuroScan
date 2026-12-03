@@ -64,3 +64,9 @@ Thumbs.db
 
 # TypeScript build cache
 *.tsbuildinfo
+
+# Internal documentation - not published to GitHub
+/docs/PRD.md
+/docs/TRD.md
+/docs/PROJECT_CONTEXT.md
+/docs/PHASE_7C_HANDOFF.md

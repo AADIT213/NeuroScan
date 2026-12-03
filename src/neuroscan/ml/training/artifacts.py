@@ -29,6 +29,8 @@ def write_training_history(history: list[dict[str, Any]], output_path: Path) -> 
         "val_macro_f1",
         "learning_rate",
         "epoch_seconds",
+        "val_glioma_recall",
+        "val_selection_score",
     ]
     with output_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
