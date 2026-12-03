@@ -6,10 +6,34 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from neuroscan.api import APISettings, create_app
+from neuroscan.api.config import load_api_settings
 from neuroscan.api.lifecycle import ModelState, get_model_state
 from neuroscan.data.validation import ImageValidationError
 from neuroscan.ml.explainability import GRADCAM_DISCLAIMER
 from neuroscan.ml.inference import EDUCATIONAL_DISCLAIMER
+
+
+def test_checkpoint_path_and_cors_are_environment_configured(monkeypatch) -> None:
+    monkeypatch.setenv("NEUROSCAN_CHECKPOINT_PATH", "artifacts/example.pt")
+    monkeypatch.setenv("NEUROSCAN_CORS_ORIGINS", "http://localhost:3000,http://localhost:3001")
+    settings = load_api_settings()
+    assert settings.checkpoint_path == "artifacts/example.pt"
+    assert settings.cors_origins == ("http://localhost:3000", "http://localhost:3001")
+
+
+def test_experiment_endpoint_reads_registered_artifacts(tmp_path) -> None:
+    exp = tmp_path / "run_a"
+    exp.mkdir()
+    (exp / "best_model.pt").write_bytes(b"checkpoint")
+    (exp / "experiment_metadata.json").write_text(
+        '{"experiment_id":"run_a","architecture":"BaselineCNN"}'
+    )
+    (exp / "validation_metrics.json").write_text('{"accuracy":0.8,"macro_f1":0.7}')
+    app = create_app(APISettings(experiments_dir=str(tmp_path)))
+    with TestClient(app) as client:
+        assert client.get("/api/v1/experiments").json()[0]["experiment_id"] == "run_a"
+        assert client.get("/api/v1/experiments/run_a").status_code == 200
+        assert client.get("/api/v1/experiments/missing").status_code == 404
 
 
 class _MockPredictor:

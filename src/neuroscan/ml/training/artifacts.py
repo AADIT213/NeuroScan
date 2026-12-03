@@ -1,4 +1,6 @@
 """Experiment artifact writers (history, metrics, metadata, model card)."""
+# SVG strings are intentionally kept as single lines for readable output files.
+# ruff: noqa: E501
 
 import csv
 import json
@@ -27,6 +29,8 @@ def write_training_history(history: list[dict[str, Any]], output_path: Path) -> 
         "val_macro_f1",
         "learning_rate",
         "epoch_seconds",
+        "val_glioma_recall",
+        "val_selection_score",
     ]
     with output_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
@@ -56,6 +60,8 @@ def build_experiment_metadata(
     best_val_accuracy: float,
     best_epoch: int,
     elapsed_seconds: float,
+    pretrained_loaded: bool | None = None,
+    pretrained_error: str | None = None,
 ) -> dict[str, Any]:
     """Build structured experiment metadata dictionary."""
     return {
@@ -71,7 +77,16 @@ def build_experiment_metadata(
         ],
         "preprocessing_config": asdict(preprocessing_config),
         "training_seed": training_config.seed,
-        "optimizer": "AdamW",
+        "optimizer": training_config.optimizer,
+        "scheduler": training_config.scheduler,
+        "augmentation": training_config.augmentation,
+        "class_weights": training_config.class_weights,
+        "early_stopping_patience": training_config.early_stopping_patience,
+        "backbone_learning_rate": training_config.backbone_learning_rate,
+        "head_learning_rate": training_config.head_learning_rate,
+        "pretrained_requested": training_config.model.pretrained,
+        "pretrained_loaded": pretrained_loaded,
+        "pretrained_error": pretrained_error,
         "learning_rate": training_config.learning_rate,
         "weight_decay": training_config.weight_decay,
         "batch_size": batch_size,
@@ -135,3 +150,110 @@ def write_model_card(
 """
     output_path.write_text(content, encoding="utf-8")
     return output_path
+
+
+def write_evaluation_visuals(
+    history: list[dict[str, Any]], metrics: dict[str, Any], output_dir: Path
+) -> None:
+    """Write dependency-free SVG curves and a labeled confusion matrix."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    width, height, left, top, right, bottom = 900, 500, 75, 45, 30, 65
+
+    def line_chart(path: Path, title: str, keys: tuple[str, str], labels: tuple[str, str]) -> None:
+        values = [[float(row[key]) for row in history] for key in keys]
+        all_values = [item for series in values for item in series]
+        low, high = min(all_values), max(all_values)
+        if high == low:
+            high = low + 1.0
+
+        def point(index: int, value: float) -> tuple[float, float]:
+            x = left + (width - left - right) * index / max(1, len(history) - 1)
+            y = top + (height - top - bottom) * (high - value) / (high - low)
+            return x, y
+
+        colors = ("#25c5e8", "#f0b429")
+        paths = []
+        for series, color in zip(values, colors, strict=True):
+            coords = " ".join(
+                f"{point(i, value)[0]:.1f},{point(i, value)[1]:.1f}"
+                for i, value in enumerate(series)
+            )
+            paths.append(
+                f'<polyline fill="none" stroke="{color}" stroke-width="3" points="{coords}"/>'
+            )
+        legend = "".join(
+            f'<text x="{left + i * 150}" y="25" fill="{color}" font-size="14">{label}</text>'
+            for i, (label, color) in enumerate(zip(labels, colors, strict=True))
+        )
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><rect width="100%" height="100%" fill="#08111f"/><text x="{left}" y="22" fill="#e7eef7" font-size="18">{title}</text>{legend}<line x1="{left}" y1="{top}" x2="{left}" y2="{height - bottom}" stroke="#637083"/><line x1="{left}" y1="{height - bottom}" x2="{width - right}" y2="{height - bottom}" stroke="#637083"/>{"".join(paths)}<text x="{left}" y="{height - 20}" fill="#94a3b8" font-size="12">Epoch</text></svg>'
+        path.write_text(svg, encoding="utf-8")
+
+    line_chart(
+        output_dir / "loss_curve.svg",
+        "Training vs validation loss",
+        ("train_loss", "val_loss"),
+        ("train", "validation"),
+    )
+    line_chart(
+        output_dir / "accuracy_curve.svg",
+        "Training vs validation accuracy",
+        ("train_accuracy", "val_accuracy"),
+        ("train", "validation"),
+    )
+
+    labels = [
+        name for name, _ in sorted(metrics["class_mapping"].items(), key=lambda item: item[1])
+    ]
+    matrix = metrics["confusion_matrix"]
+    cell = 90
+    svg_width = 180 + cell * len(labels)
+    svg_height = 150 + cell * len(labels)
+    cells = []
+    max_count = max(max(row) for row in matrix) or 1
+    for row, row_values in enumerate(matrix):
+        for col, count in enumerate(row_values):
+            intensity = int(45 + 170 * count / max_count)
+            x, y = 120 + col * cell, 55 + row * cell
+            cells.append(
+                f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" fill="rgb(20,{intensity},190)"/><text x="{x + cell / 2}" y="{y + cell / 2 + 6}" text-anchor="middle" fill="white">{count}</text>'
+            )
+    headings = "".join(
+        f'<text x="{120 + i * cell + cell / 2}" y="42" text-anchor="middle" fill="#e7eef7" font-size="12">{label}</text>'
+        for i, label in enumerate(labels)
+    )
+    row_headings = "".join(
+        f'<text x="112" y="{55 + i * cell + cell / 2 + 4}" text-anchor="end" fill="#e7eef7" font-size="12">{label}</text>'
+        for i, label in enumerate(labels)
+    )
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_width}" height="{svg_height}"><rect width="100%" height="100%" fill="#08111f"/><text x="20" y="22" fill="#e7eef7" font-size="18">Validation confusion matrix</text>{headings}{row_headings}{"".join(cells)}</svg>'
+    (output_dir / "validation_confusion_matrix.svg").write_text(svg, encoding="utf-8")
+
+
+def write_confusion_matrix_svg(metrics: dict[str, Any], output_path: Path, title: str) -> None:
+    """Write a readable labeled confusion matrix for an evaluation split."""
+    labels = [
+        name for name, _ in sorted(metrics["class_mapping"].items(), key=lambda item: item[1])
+    ]
+    matrix = metrics["confusion_matrix"]
+    cell = 90
+    width, height = 180 + cell * len(labels), 150 + cell * len(labels)
+    peak = max(max(row) for row in matrix) or 1
+    cells = []
+    for row, values in enumerate(matrix):
+        for col, count in enumerate(values):
+            x, y = 120 + col * cell, 55 + row * cell
+            intensity = int(45 + 170 * count / peak)
+            cells.append(
+                f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" fill="rgb(20,{intensity},190)"/><text x="{x + cell / 2}" y="{y + cell / 2 + 6}" text-anchor="middle" fill="white">{count}</text>'
+            )
+    headings = "".join(
+        f'<text x="{120 + i * cell + cell / 2}" y="42" text-anchor="middle" fill="#e7eef7" font-size="12">{label}</text>'
+        for i, label in enumerate(labels)
+    )
+    rows = "".join(
+        f'<text x="112" y="{55 + i * cell + cell / 2 + 4}" text-anchor="end" fill="#e7eef7" font-size="12">{label}</text>'
+        for i, label in enumerate(labels)
+    )
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><rect width="100%" height="100%" fill="#08111f"/><text x="20" y="22" fill="#e7eef7" font-size="18">{title}</text>{headings}{rows}{"".join(cells)}</svg>'
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(svg, encoding="utf-8")

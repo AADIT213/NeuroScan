@@ -11,9 +11,63 @@ model inference, explainability and responsible software delivery.
 
 ## Repository status
 
-This repository is being initialized. The first engineering milestone is a
-reproducible audit of the locally supplied MRI datasets. Model training,
-inference APIs, frontend features and cloud deployment are not yet implemented.
+The local FastAPI + Next.js application supports transient end-to-end analysis
+using the selected partial-fine-tuned ResNet18 checkpoint,
+`artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt`. It was
+selected on validation performance (97.70% accuracy, macro F1 0.9774) and then
+evaluated once on the 1,584-image held-out test set (94.89% accuracy, macro F1
+0.9473). These are research measurements, not clinical validation.
+
+## Experiment Lab
+
+The initial transfer-learning candidate is `resnet18_frozen_v1_20261202`. It
+uses ImageNet pretrained ResNet18 weights, a frozen feature extractor, the
+canonical 4,344/1,085 train/validation split, and five CPU epochs. Its best
+validation accuracy was 88.76% and macro F1 was 0.8878; meningioma
+precision/recall/F1 were 0.8346/0.7653/0.7985. The BaselineCNN reference and
+its artifacts were preserved. The held-out test set is not used for candidate
+selection. Results are not calibrated probabilities or clinical evidence.
+
+Phase 7B added two independent candidates on the same validation split:
+
+- Partial fine-tuning (`resnet18_partial_ft_v1_20261202`): 97.70% accuracy,
+  macro F1 0.9774, meningioma recall 0.9747, duration 21.0 minutes.
+- Full fine-tuning (`resnet18_full_ft_v1_20261202`): 94.75% accuracy, macro F1
+  0.9482, meningioma recall 0.9025, duration 29.6 minutes.
+
+These are validation results and are not directly comparable to held-out test
+metrics. The partial candidate was strongest on the validation criteria. Its
+final held-out test result was measured only after selection and was not used to
+tune weights or select an epoch. The baseline test result (83.02% accuracy,
+macro F1 0.8270) remains preserved as a separate evaluation. No claim of
+generalisation or clinical performance is made; patient-level independence has
+not been established.
+
+Launch and compare experiments with:
+
+```bash
+python scripts/train_baseline.py --config configs/training_resnet18_frozen.json --experiment-id resnet18_frozen_v1_20261202 --device cpu
+python scripts/compare_experiments.py
+python scripts/evaluate_checkpoint.py --checkpoint artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt --output artifacts/experiments/resnet18_partial_ft_v1_20261202/test_metrics.json --device cpu
+```
+
+## Run the application locally
+
+Copy `.env.example` to `.env` and set `NEUROSCAN_CHECKPOINT_PATH` to the
+selected checkpoint. The `.env` file is ignored by Git. Then run:
+
+```bash
+uvicorn neuroscan.api.app:create_app --factory --reload
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend uses `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`).
+Uploads are validated and sent transiently. Session history stores only result
+metadata in application memory; it does not store MRI images or base64 image
+content in browser storage or a database. Reports download as self-contained
+HTML that can be printed or saved as PDF.
 
 ## Initial layout
 

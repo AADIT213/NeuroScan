@@ -14,6 +14,7 @@ class APISettings:
     device: str | None = None
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MiB
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
+    experiments_dir: str = "artifacts/experiments"
 
 
 def load_api_settings() -> APISettings:
@@ -33,4 +34,5 @@ def load_api_settings() -> APISettings:
         device=device,
         max_upload_bytes=max_upload_bytes,
         cors_origins=cors_origins,
+        experiments_dir=os.getenv("NEUROSCAN_EXPERIMENTS_DIR", "artifacts/experiments"),
     )

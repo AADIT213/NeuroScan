@@ -1,57 +1,68 @@
-# NeuroScan — Implementation Status
+# NeuroScan Implementation Status
 
-**Last reconciled:** 2 December 2026  
-**Source of truth:** repository commits, local test outputs shared by the owner, and GitHub Actions screenshot evidence. Reconfirm after each milestone.
+## Implemented
 
-## Completed
+### Machine learning
+- Four-class classification pipeline.
+- BaselineCNN and ResNet18 model support.
+- Manifest-driven dataset loading and deterministic train/validation splitting.
+- Separate held-out test evaluation.
+- Image preprocessing and training-only augmentation.
+- Checkpoint loading from saved model configuration.
+- Prediction with four-class Softmax scores and derived binary score aggregates.
+- Grad-CAM heatmap and overlay generation for ResNet layer3 and layer4.
+- Experiment metadata, training history, metrics and visual artefacts.
 
-- [x] Fresh NeuroScan repository initialized.
-- [x] Python package and project configuration established.
-- [x] Dataset audit and integrity-analysis scripts added.
-- [x] Canonical manifest builder added.
-- [x] Image validation and preprocessing modules added.
-- [x] Manifest-driven PyTorch dataset and DataLoader added.
-- [x] Unit tests added for audit, manifest, validation, preprocessing and loading.
-- [x] Ruff checks passed locally in the latest shared terminal output.
-- [x] Four-class `BaselineCNN` architecture (`src/neuroscan/ml/models/cnn.py`) implemented and tested.
-- [x] Reproducible training engine, checkpointing, and experiment artifact writers (`src/neuroscan/ml/training/`) implemented.
-- [x] Standalone evaluation metrics and held-out test CLI (`src/neuroscan/ml/evaluation/`, `scripts/train_baseline.py`, `scripts/evaluate_checkpoint.py`) implemented.
-- [x] Inference module and derived binary score aggregation (`src/neuroscan/ml/inference/`) implemented.
-- [x] Grad-CAM explainability module (`src/neuroscan/ml/explainability/gradcam.py`) implemented.
-- [x] FastAPI backend (`src/neuroscan/api/`: `/health`, `/ready`, `/api/v1/model/info`, `/api/v1/predict`, `/api/v1/explain`) with lifespan management, bounded chunked upload streaming, `run_in_threadpool` execution, shared `model_lock` concurrency protection, metadata allowlist, and CORS implemented.
-- [x] 58 local tests passed in the latest verification run.
-- [x] GitHub package discovery/import CI repair committed as `ca188c5`; repository screenshot showed a green check.
-- [x] Epoch-aware deterministic augmentation seeding (`set_epoch`) implemented and tested.
-- [x] Stratified 80/20 train/validation split utility and `reports/canonical-manifest/train_val_split.json` generated without touching the held-out test set.
-- [x] Specification documents (`PRD.md`, `TRD.md`, `ARCHITECTURE.md`, `DATASET_CARD.md`, `MODEL_CARD_TEMPLATE.md`, `decisions/`) integrated into `docs/`.
+### Backend
+- FastAPI application factory.
+- Startup model lifecycle and shared model state.
+- Health and readiness endpoints.
+- Model information endpoint.
+- Prediction and explainability endpoints.
+- Experiment listing, comparison, detail and artifact endpoints.
+- Bounded streaming uploads and temporary-file cleanup.
+- Public metadata allowlist and CORS configuration.
 
-## In progress / not yet accepted
+### Frontend
+- Next.js App Router application.
+- Dashboard, MRI Analysis, Prediction Results, Explainability, History & Analytics, and Experiment Lab routes.
+- API readiness/unavailable state.
+- Static illustrative MRI card on the landing page.
+- Prediction and Grad-CAM workflows wired to the backend endpoints.
+- In-memory browser session handling for uploaded images; no persistent browser storage is documented.
+- No authentication or user accounts.
 
-- [ ] Confirm CI green status for the exact current main commit after Phase 1 changes.
-- [ ] Verify dataset source/license and attribution.
-- [ ] Run perceptual near-duplicate analysis.
+## Production model
 
-## Not implemented yet
+- Retained checkpoint: `artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt`
+- Architecture: ResNet18
+- Selected epoch: 4
+- Held-out accuracy: 94.89%
+- Held-out macro F1: 94.73%
+- Test samples: 1,584
 
-- [ ] CNN baseline architecture and training engine.
-- [ ] Reproduction of archived MobileNetV2 baseline.
-- [ ] ResNet18/EfficientNet comparison.
-- [ ] Model evaluation report and model card populated with reproduced metrics.
-- [ ] Inference module and FastAPI backend.
-- [ ] Next.js frontend.
-- [ ] Grad-CAM integration in the new application.
-- [ ] Knowledge Hub content.
-- [ ] Report export.
-- [ ] Docker Compose and container build checks.
-- [ ] Cloud deployment and cost/resource benchmark.
+Checkpoint selection uses validation glioma recall and macro F1 with weights 0.60 and 0.40 respectively.
 
-## Dataset decisions
+## Known limitations
 
-- Primary: four-class multiclass dataset.
-- Auxiliary: binary dataset excluded from primary training/evaluation.
-- Binary presentation: derive from four-class scores using explicit class names.
-- Patient-level independence and near-duplicate leakage remain unresolved.
+- Educational/research prototype only; not for clinical use.
+- Raw Softmax scores are not calibrated probabilities.
+- Derived binary scores are not clinical risk estimates.
+- Grad-CAM is not proof of causal reasoning or reliable tumour localisation.
+- Patient-level independence has not been established.
+- External clinical validation has not been established.
+- The landing-page demonstration card is illustrative, not a live prediction.
 
-## Next implementation milestone
+## Final release checklist
 
-Implement a modular four-class CNN baseline and its tests only after fixing augmentation epoch variation and finalizing the experiment configuration. Training and evaluation must be reproducible and must preserve the held-out test set.
+- [ ] Confirm root `README.md` is restored/updated and not accidentally deleted.
+- [ ] Confirm `.gitignore` excludes `.venv/`, `node_modules/`, Python caches, `.env` files, temporary reports and local datasets where appropriate.
+- [ ] Decide how to distribute the approximately 112 MB production checkpoint (Git LFS, GitHub Release asset, or external download).
+- [ ] Confirm no private dataset images or credentials are staged.
+- [ ] Run Python tests.
+- [ ] Run frontend lint, type-check, tests and production build.
+- [ ] Start backend with the production checkpoint and verify `/health`, `/ready`, `/api/v1/model/info`.
+- [ ] Run one prediction and one Grad-CAM request with a permitted test image.
+- [ ] Verify frontend-to-backend integration.
+- [ ] Review `git status` and staged diff before committing.
+- [ ] Commit and push only after explicit review and authorisation.

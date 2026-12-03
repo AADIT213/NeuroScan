@@ -1,0 +1,2 @@
+import { AlertCircle, CheckCircle2, LoaderCircle } from "lucide-react";
+export function StatusBadge({ state, label }: { state: "ok" | "offline" | "loading"; label: string }) { const Icon = state === "ok" ? CheckCircle2 : state === "offline" ? AlertCircle : LoaderCircle; return <span className="inline-flex items-center gap-2 rounded-full border border-slate-400/30 bg-slate-400/10 px-3 py-1 text-xs text-slate-300"><Icon size={14} className={state === "loading" ? "animate-spin" : ""}/>{label}</span> }

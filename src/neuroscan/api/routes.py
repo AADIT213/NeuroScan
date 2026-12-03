@@ -7,11 +7,11 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import numpy as np
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image
 from starlette.concurrency import run_in_threadpool
 
@@ -26,6 +26,7 @@ from neuroscan.api.schemas import (
 )
 from neuroscan.data.dataset import EXPECTED_LABELS
 from neuroscan.data.validation import ImageValidationError
+from neuroscan.ml.experiments import compare_experiments, get_experiment, list_experiments
 from neuroscan.ml.inference import EDUCATIONAL_DISCLAIMER
 
 router = APIRouter()
@@ -34,8 +35,50 @@ _ORDERED_CLASSES = [
     name for name, _ in sorted(EXPECTED_LABELS.items(), key=lambda kv: kv[1])
 ]
 _CHUNK_SIZE = 64 * 1024  # 64 KiB
+
+
+@router.get("/api/v1/experiments", tags=["experiments"])
+def experiments(settings: Annotated[APISettings, Depends(get_settings)]) -> list[dict[str, Any]]:
+    return list_experiments(settings.experiments_dir)
+
+
+@router.get("/api/v1/experiments/compare", tags=["experiments"])
+def compare(
+    settings: Annotated[APISettings, Depends(get_settings)],
+    ids: Annotated[list[str] | None, Query()] = None,
+) -> list[dict[str, Any]]:
+    return compare_experiments(settings.experiments_dir, ids)
+
+
+@router.get("/api/v1/experiments/{experiment_id}", tags=["experiments"])
+def experiment_detail(
+    experiment_id: str, settings: Annotated[APISettings, Depends(get_settings)]
+) -> dict[str, Any]:
+    result = get_experiment(settings.experiments_dir, experiment_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Experiment not found.")
+    return result
+
+
+@router.get(
+    "/api/v1/experiments/{experiment_id}/artifacts/{artifact_path:path}",
+    tags=["experiments"],
+)
+def experiment_artifact(
+    experiment_id: str,
+    artifact_path: str,
+    settings: Annotated[APISettings, Depends(get_settings)],
+) -> FileResponse:
+    base = Path(settings.experiments_dir).resolve()
+    if Path(experiment_id).name != experiment_id:
+        raise HTTPException(status_code=404, detail="Artifact not found.")
+    target = (base / experiment_id / artifact_path).resolve()
+    allowed = (base / experiment_id).resolve()
+    if allowed not in target.parents or not target.is_file():
+        raise HTTPException(status_code=404, detail="Artifact not found.")
+    return FileResponse(target)
 SAFE_METADATA_FIELDS = frozenset(
-    {"architecture", "epoch", "best_val_accuracy", "input_size", "device"}
+    {"architecture", "experiment_id", "epoch", "best_val_accuracy", "input_size", "device"}
 )
 
 
@@ -105,11 +148,34 @@ def _run_predict_locked(state: ModelState, tmp_path: Path) -> dict[str, Any]:
 
 
 def _run_gradcam_locked(
-    state: ModelState, tmp_path: Path, target_class: str | None
+    state: ModelState,
+    tmp_path: Path,
+    target_class: str | None,
+    target_layer_name: str,
 ) -> dict[str, Any]:
-    """Execute Grad-CAM under the shared model lock to protect hooks and gradients."""
+    """Execute selected Grad-CAM layer under the shared model lock."""
+
     with state.model_lock:
-        return state.gradcam.generate(tmp_path, target_class=target_class)
+        if target_layer_name == "layer4":
+            return state.gradcam.generate(
+                tmp_path,
+                target_class=target_class,
+            )
+
+        backbone = getattr(state.predictor.model, "backbone", None)
+
+        if backbone is None or not hasattr(backbone, "layer3"):
+            raise ValueError(
+                "Layer3 Grad-CAM is supported only for ResNet-style models."
+            )
+
+        selected_layer = backbone.layer3[-1].conv2
+
+        return state.gradcam.generate(
+            tmp_path,
+            target_class=target_class,
+            target_layer=selected_layer,
+        )
 
 
 @router.get("/health", response_model=HealthResponse, tags=["operational"])
@@ -209,6 +275,9 @@ async def explain(
     settings: Annotated[APISettings, Depends(get_settings)],
     state: Annotated[ModelState, Depends(get_model_state)],
     target_class: Annotated[str | None, Query()] = None,
+    target_layer: Annotated[
+        Literal["layer3", "layer4"], Query()
+    ] = "layer4",
 ) -> ExplainResponse:
     """Generate a Grad-CAM attention heatmap and overlay for an MRI image."""
     if state.predictor is None or state.gradcam is None:
@@ -227,7 +296,11 @@ async def explain(
     async with _streamed_upload_file(file, settings.max_upload_bytes) as tmp_path:
         try:
             cam_result = await run_in_threadpool(
-                _run_gradcam_locked, state, tmp_path, target_class
+                _run_gradcam_locked,
+                state,
+                tmp_path,
+                target_class,
+                target_layer,
             )
         except ImageValidationError as exc:
             raise HTTPException(
@@ -244,6 +317,7 @@ async def explain(
         request_id=request_id,
         target_class=cam_result["target_class"],
         target_class_index=cam_result["target_class_index"],
+        target_layer=target_layer,
         heatmap_base64=_encode_heatmap_png_base64(cam_result["heatmap"]),
         overlay_base64=_encode_pil_png_base64(cam_result["overlay"]),
         disclaimer=cam_result["disclaimer"],

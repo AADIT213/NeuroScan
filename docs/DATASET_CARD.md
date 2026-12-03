@@ -1,46 +1,80 @@
-# NeuroScan — Dataset Card
+# NeuroScan Dataset Card
 
-**Status:** Preliminary; source licensing and provenance remain open.  
-**Primary task:** Four-class MRI image classification.
+## Purpose
 
-## 1. Dataset inventory
+This card describes how the dataset is represented and consumed by the NeuroScan training and evaluation pipeline. It does not establish that the data is suitable for clinical use.
 
-| Dataset | Split | Count |
-|---|---:|---:|
-| Multiclass | Training | 5,600 |
-| Multiclass | Testing | 1,600 |
-| Binary auxiliary | Combined | 253 |
-| **Total** | | **7,453** |
+## Task
 
-The multiclass training set contains 1,400 images per class. The test set contains 400 images per class.
+Four-class image classification with the following labels:
 
-Canonical four-class order:
-1. glioma
-2. meningioma
-3. notumor
-4. pituitary
+| Class index | Label |
+|---:|---|
+| 0 | glioma |
+| 1 | meningioma |
+| 2 | notumor |
+| 3 | pituitary |
 
-## 2. Integrity observations
+The model predicts one of these dataset labels for an input image.
 
-- Basic Pillow decode succeeded for all 7,453 images in the original audit.
-- Exact duplicate analysis identified 222 groups.
-- The deeper audit identified 57 cross-dataset groups linking multiclass training `notumor` images and binary `no` images.
-- No exact-hash overlap was identified between the multiclass train and test splits.
-- Exact hashes do not detect near-duplicates.
-- No patient-level identifiers or patient-level split evidence were available.
+## Recorded split sizes
 
-## 3. Use policy
+| Split | Samples |
+|---|---:|
+| Training | 4,344 |
+| Validation | 1,085 |
+| Held-out test | 1,584 |
+| Total | 7,013 |
 
-The multiclass dataset is the primary candidate for model training and evaluation. The binary dataset is auxiliary and must not be mixed into primary training/evaluation. Its provenance, label compatibility and relationship to the multiclass data require further verification.
+Held-out test class supports:
 
-## 4. Limitations
+| Class | Test samples |
+|---|---:|
+| glioma | 386 |
+| meningioma | 398 |
+| notumor | 400 |
+| pituitary | 400 |
+| **Total** | **1,584** |
 
-The dataset's clinical representativeness, acquisition diversity, patient independence, source licensing and redistribution permission have not been established. Balanced class counts do not establish real-world prevalence or generalization.
+## Split construction and leakage controls
 
-## 5. Preprocessing
+- The canonical manifest is used to identify eligible records.
+- Only records matching the configured dataset identifier and multiclass task are eligible.
+- Label conflicts are skipped.
+- The validation subset is derived from the eligible training partition.
+- The held-out test partition is not included in training or validation checkpoint selection.
+- The train/validation split is deterministic and stratified, with seed 42 in the recorded configuration.
+- Manifest and split checksums are recorded in experiment metadata.
 
-Current engineering defaults include RGB conversion, 224×224 output, ImageNet normalization and configurable training-only augmentation. These settings are not yet validated as optimal MRI-domain preprocessing choices. Evaluation transformations must remain deterministic.
+## Preprocessing
 
-## 6. Governance
+- EXIF orientation is applied.
+- Images are converted to RGB.
+- Images are padded to a square rather than stretched.
+- Images are resized to 224 × 224.
+- ImageNet mean and standard deviation are used for normalisation.
+- Augmentation is applied only to training samples.
+- Validation and test preprocessing is deterministic.
 
-Do not commit the image dataset or identifiable patient data to Git. Preserve source attribution and licensing evidence before public redistribution or hosted demonstrations.
+Recorded training augmentation includes horizontal flipping and rotation. The production experiment metadata records horizontal flip probability 0.5 and rotation up to 10 degrees.
+
+## Known limitations and unknowns
+
+- Patient-level independence has not been established in the source dataset.
+- The available project evidence does not establish external-site, scanner, demographic, or acquisition-protocol representativeness.
+- The available evidence does not establish clinical adjudication or prospective validation.
+- Dataset-level performance must not be interpreted as clinical performance.
+- Do not infer patient counts from image counts.
+
+## Reproducibility identifiers
+
+Production experiment:
+`resnet18_partial_ft_v1_20261202`
+
+Manifest SHA-256:
+`c2f394152bc4ed9e1488c35698de4480d576a4adcc82814f96731d8812df519`
+
+Split manifest SHA-256:
+`f1fba1e1c90305d1cfce6dc80cc975221c4f93fed4215d5da6ecad02c2f2a091`
+
+Training seed: `42`

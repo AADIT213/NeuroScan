@@ -41,6 +41,7 @@ class ExplainResponse(BaseModel):
     request_id: str
     target_class: str
     target_class_index: int
+    target_layer: str = "layer4"
     image_encoding: str = "image/png;base64"
     heatmap_base64: str
     overlay_base64: str

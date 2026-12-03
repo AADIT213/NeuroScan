@@ -10,7 +10,6 @@ from torch import nn
 
 from neuroscan.data.dataset import EXPECTED_LABELS
 from neuroscan.data.preprocessing import ImagePreprocessor
-from neuroscan.ml.models.cnn import BaselineCNN
 
 GRADCAM_DISCLAIMER = (
     "Grad-CAM visualizes regions of model attention. It is not proof of the "
@@ -28,12 +27,21 @@ def _apply_heat_colormap(heatmap: np.ndarray) -> np.ndarray:
     return (rgb * 255.0).astype(np.uint8)
 
 
+def _default_target_layer(model: nn.Module) -> nn.Module:
+    """Select a final convolutional layer for supported NeuroScan models."""
+    if hasattr(model, "cam_target_layer"):
+        return model.cam_target_layer
+    if hasattr(model, "features"):
+        return model.features[-1][0]
+    raise ValueError("Cannot select a Grad-CAM target layer for this model.")
+
+
 class GradCAM:
-    """Class-specific Grad-CAM targeting the final convolutional layer of BaselineCNN."""
+    """Class-specific Grad-CAM for supported NeuroScan classifiers."""
 
     def __init__(
         self,
-        model: BaselineCNN,
+        model: nn.Module,
         *,
         target_layer: nn.Module | None = None,
         preprocessor: ImagePreprocessor | None = None,
@@ -41,13 +49,12 @@ class GradCAM:
     ) -> None:
         self.model = model
         self.model.eval()
-        self.target_layer = target_layer or model.features[-1][0]
+        self.target_layer = target_layer or _default_target_layer(model)
         self.preprocessor = preprocessor or ImagePreprocessor()
         self.device = torch.device(device)
         self._ordered_classes = [
             name for name, _ in sorted(EXPECTED_LABELS.items(), key=lambda kv: kv[1])
         ]
-
     def _resolve_target_index(
         self, logits: torch.Tensor, target_class: int | str | None
     ) -> int:
@@ -65,12 +72,13 @@ class GradCAM:
         return int(target_class)
 
     def generate(
-        self,
-        image_path: str | Path,
-        *,
-        target_class: int | str | None = None,
-        alpha: float = 0.4,
-    ) -> dict[str, Any]:
+    self,
+    image_path: str | Path,
+    *,
+    target_class: int | str | None = None,
+    alpha: float = 0.4,
+    target_layer: nn.Module | None = None,
+) -> dict[str, Any]:
         """Generate a normalized Grad-CAM heatmap and RGB overlay for an MRI image."""
         if not 0.0 <= alpha <= 1.0:
             raise ValueError("alpha must be between 0.0 and 1.0.")
@@ -79,39 +87,52 @@ class GradCAM:
         tensor = torch.from_numpy(array).unsqueeze(0).to(self.device)
         tensor.requires_grad_(True)
 
+
         activations: list[torch.Tensor] = []
         gradients: list[torch.Tensor] = []
 
-        def _forward_hook(_module: nn.Module, _inp: Any, output: torch.Tensor) -> None:
-            activations.append(output.detach())
+        def _capture_gradient(gradient: torch.Tensor) -> None:
+            gradients.append(gradient.detach())
 
-        def _backward_hook(
-            _module: nn.Module, _grad_inp: Any, grad_out: tuple[torch.Tensor, ...]
+        def _forward_hook(
+            _module: nn.Module,
+            _inp: Any,
+            output: torch.Tensor,
         ) -> None:
-            gradients.append(grad_out[0].detach())
+            activations.append(output.detach())
+            output.register_hook(_capture_gradient)
 
-        fwd_handle = self.target_layer.register_forward_hook(_forward_hook)
-        bwd_handle = self.target_layer.register_full_backward_hook(_backward_hook)
+        active_layer = target_layer or self.target_layer
+        fwd_handle = active_layer.register_forward_hook(_forward_hook)
 
         try:
             self.model.zero_grad(set_to_none=True)
+
             logits = self.model(tensor)
             target_idx = self._resolve_target_index(logits, target_class)
+
             score = logits[0, target_idx]
             score.backward()
 
             if not activations or not gradients:
-                raise RuntimeError("Grad-CAM hooks failed to capture activations or gradients.")
+                raise RuntimeError(
+                    "Grad-CAM hooks failed to capture activations or gradients."
+                )
 
             act = activations[0]
             grad = gradients[0]
+
             weights = grad.mean(dim=(2, 3), keepdim=True)
-            cam = torch.relu((weights * act).sum(dim=1, keepdim=True)).squeeze().cpu().numpy()
+
+            cam = torch.relu(
+                (weights * act).sum(dim=1, keepdim=True)
+            ).squeeze().cpu().numpy()
+
         finally:
             fwd_handle.remove()
-            bwd_handle.remove()
             activations.clear()
             gradients.clear()
+
 
         max_val = float(np.max(cam)) if cam.size > 0 else 0.0
         if max_val > 0.0 and np.isfinite(max_val):

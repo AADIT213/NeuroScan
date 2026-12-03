@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 
 from neuroscan.data.loaders import DataLoaderConfig, create_train_val_test_loaders
+from neuroscan.data.preprocessing import PreprocessingConfig
 from neuroscan.data.splits import compute_file_sha256
 from neuroscan.ml.config import ModelConfig, TrainingConfig
-from neuroscan.ml.models.cnn import BaselineCNN
+from neuroscan.ml.models.factory import build_model
 from neuroscan.ml.training.trainer import train_model
 
 
@@ -54,6 +55,9 @@ def main() -> None:
         input_size=int(model_raw.get("input_size", 224)),
         channels=tuple(model_raw.get("channels", [32, 64, 128, 256])),
         dropout=float(model_raw.get("dropout", 0.3)),
+        pretrained=bool(model_raw.get("pretrained", False)),
+        freeze_backbone=bool(model_raw.get("freeze_backbone", False)),
+        unfreeze_layer4=bool(model_raw.get("unfreeze_layer4", False)),
     )
     train_cfg = TrainingConfig(
         epochs=args.epochs if args.epochs is not None else int(raw.get("epochs", 10)),
@@ -64,6 +68,15 @@ def main() -> None:
         grad_clip_norm=raw.get("grad_clip_norm", 1.0),
         deterministic=bool(raw.get("deterministic", True)),
         model=model_cfg,
+        optimizer=str(raw.get("optimizer", "AdamW")),
+        scheduler=str(
+            raw.get("scheduler", "CosineAnnealingLR" if raw.get("use_scheduler", True) else "None")
+        ),
+        augmentation=bool(raw.get("augmentation", True)),
+        class_weights=tuple(raw["class_weights"]) if raw.get("class_weights") else None,
+        early_stopping_patience=raw.get("early_stopping_patience"),
+        backbone_learning_rate=raw.get("backbone_learning_rate"),
+        head_learning_rate=raw.get("head_learning_rate"),
     )
 
     loader_cfg = DataLoaderConfig(
@@ -71,6 +84,12 @@ def main() -> None:
         num_workers=int(raw.get("num_workers", 0)),
         seed=train_cfg.seed,
         val_fraction=float(raw.get("val_fraction", 0.2)),
+        preprocessing=PreprocessingConfig(
+            image_size=model_cfg.input_size,
+            horizontal_flip_probability=0.5 if bool(raw.get("augmentation", True)) else 0.0,
+            rotation_degrees=10.0 if bool(raw.get("augmentation", True)) else 0.0,
+            brightness_jitter=float(raw.get("brightness_jitter", 0.0)),
+        ),
     )
     train_loader, val_loader, _ = create_train_val_test_loaders(
         manifest_path,
@@ -79,7 +98,7 @@ def main() -> None:
         loader_config=loader_cfg,
     )
 
-    model = BaselineCNN(model_cfg)
+    model = build_model(model_cfg)
     result = train_model(
         model,
         train_loader,
@@ -89,6 +108,7 @@ def main() -> None:
         experiment_id=args.experiment_id,
         resume_from=args.resume_from,
         device=args.device,
+        preprocessing_config=loader_cfg.preprocessing,
         manifest_checksum=compute_file_sha256(manifest_path),
         split_checksum=compute_file_sha256(split_path) if split_path.is_file() else None,
     )
