@@ -1,94 +1,262 @@
 # NeuroScan
 
-An educational brain MRI analysis and learning platform. NeuroScan is intended
-to demonstrate reproducible machine-learning experimentation, image intake,
-model inference, explainability and responsible software delivery.
+**An end-to-end educational brain MRI classification and explainability platform.**
 
-> **Safety notice:** NeuroScan is an educational research prototype, not a
-> medical device. It does not diagnose disease and must not be used to make
-> patient-care or treatment decisions. Model outputs and visual explanations
-> are experimental and are not clinical evidence.
+NeuroScan is a research-oriented application demonstrating deep learning, reproducible machine-learning experimentation, MRI image analysis, model inference, and visual explainability.
 
-## Repository status
+Built using **PyTorch, FastAPI, and Next.js**, the platform combines a ResNet18-based four-class MRI classifier with Grad-CAM visualizations and an interactive research dashboard.
 
-The local FastAPI + Next.js application supports transient end-to-end analysis
-using the selected partial-fine-tuned ResNet18 checkpoint,
-`artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt`. It was
-selected on validation performance (97.70% accuracy, macro F1 0.9774) and then
-evaluated once on the 1,584-image held-out test set (94.89% accuracy, macro F1
-0.9473). These are research measurements, not clinical validation.
+> **Research and safety notice:** NeuroScan is an educational research prototype, not a medical device. It does not diagnose disease and must not be used for patient-care or treatment decisions. Model outputs and visual explanations are experimental and are not clinical evidence.
 
-## Experiment Lab
+---
 
-The initial transfer-learning candidate is `resnet18_frozen_v1_20261202`. It
-uses ImageNet pretrained ResNet18 weights, a frozen feature extractor, the
-canonical 4,344/1,085 train/validation split, and five CPU epochs. Its best
-validation accuracy was 88.76% and macro F1 was 0.8878; meningioma
-precision/recall/F1 were 0.8346/0.7653/0.7985. The BaselineCNN reference and
-its artifacts were preserved. The held-out test set is not used for candidate
-selection. Results are not calibrated probabilities or clinical evidence.
+## 1. Project Overview
 
-Phase 7B added two independent candidates on the same validation split:
+NeuroScan supports an end-to-end workflow:
 
-- Partial fine-tuning (`resnet18_partial_ft_v1_20261202`): 97.70% accuracy,
-  macro F1 0.9774, meningioma recall 0.9747, duration 21.0 minutes.
-- Full fine-tuning (`resnet18_full_ft_v1_20261202`): 94.75% accuracy, macro F1
-  0.9482, meningioma recall 0.9025, duration 29.6 minutes.
+- Upload a brain MRI image.
+- Perform four-class classification.
+- Review predicted classes and model scores.
+- Generate Grad-CAM visualizations.
+- Explore experiment metadata and model evaluation.
+- Review previous analysis results within the current application session.
 
-These are validation results and are not directly comparable to held-out test
-metrics. The partial candidate was strongest on the validation criteria. Its
-final held-out test result was measured only after selection and was not used to
-tune weights or select an epoch. The baseline test result (83.02% accuracy,
-macro F1 0.8270) remains preserved as a separate evaluation. No claim of
-generalisation or clinical performance is made; patient-level independence has
-not been established.
+### Supported classification classes
 
-Launch and compare experiments with:
+| Class index | Classification |
+|---|---|
+| 0 | Glioma |
+| 1 | Meningioma |
+| 2 | No Tumor |
+| 3 | Pituitary |
 
-```bash
-python scripts/train_baseline.py --config configs/training_resnet18_frozen.json --experiment-id resnet18_frozen_v1_20261202 --device cpu
-python scripts/compare_experiments.py
-python scripts/evaluate_checkpoint.py --checkpoint artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt --output artifacts/experiments/resnet18_partial_ft_v1_20261202/test_metrics.json --device cpu
+## 2. Selected Model and Evaluation
+
+The selected production model is a partially fine-tuned **ResNet18** architecture.
+
+Checkpoint:
+
+`artifacts/experiments/resnet18_partial_ft_v1_20261202/best_model.pt`
+
+The model was selected using validation performance and subsequently evaluated on a held-out test set.
+
+### Held-out test performance
+
+| Metric | Result |
+|---|---:|
+| Accuracy | 94.89% |
+| Macro Precision | 95.25% |
+| Macro Recall | 94.77% |
+| Macro F1-score | 94.73% |
+
+**Dataset split:**
+
+- Training: 4,344 images
+- Validation: 1,085 images
+- Held-out testing: 1,584 images
+
+The held-out test set was not used for model selection or epoch tuning.
+
+These results represent measurements on the available dataset, not clinical validation or guaranteed generalization. Patient-level independence has not been established.
+
+### Experiment comparison
+
+Two ResNet18 fine-tuning candidates were evaluated using the same validation split.
+
+| Experiment | Validation Accuracy | Validation Macro F1 |
+|---|---:|---:|
+| Partial fine-tuning | 97.70% | 0.9774 |
+| Full fine-tuning | 94.75% | 0.9482 |
+
+The partial fine-tuning candidate was selected based on the validation selection criteria. Its final held-out test evaluation was performed after selection.
+
+The BaselineCNN reference and its evaluation artifacts were preserved separately.
+
+Model scores are not calibrated probabilities or clinical risk estimates.
+
+## 3. Technology Stack
+
+**Machine Learning**
+- Python
+- PyTorch
+- Torchvision
+- Scikit-learn
+- ResNet18
+- Grad-CAM
+
+**Backend**
+- FastAPI
+- Uvicorn
+- Pydantic
+
+**Frontend**
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+
+**Testing and Code Quality**
+- Pytest
+- Ruff
+- Vitest
+- ESLint
+- TypeScript
+
+**Version Control and CI**
+- Git
+- GitHub
+- GitHub Actions
+
+## 4. Application Features
+
+### MRI Analysis
+Upload MRI images and obtain model predictions through the FastAPI backend.
+
+### Prediction Results
+Review the predicted class, class scores, and model metadata.
+
+### Explainability
+Generate Grad-CAM visualizations using supported ResNet18 feature layers:
+- Layer3
+- Layer4
+
+Grad-CAM highlights model activation patterns. It does not establish causal reasoning, tumor boundaries, or reliable clinical localization.
+
+### History and Analytics
+Review session-level analysis results and associated metadata.
+
+### Experiment Lab
+Explore available experiment information and model evaluation results.
+
+## 5. Repository Structure
+
+```text
+NeuroScan/
+│
+├── .github/
+│   └── workflows/             # CI workflows
+│
+├── configs/                   # Model training configurations
+│
+├── docs/                      # Public technical documentation
+│   ├── API_REFERENCE.md
+│   ├── ARCHITECTURE.md
+│   ├── DATASET_CARD.md
+│   ├── FINAL_MODEL_COMPARISON.md
+│   ├── IMPLEMENTATION_STATUS.md
+│   └── MODEL_CARD.md
+│
+├── frontend/                  # Next.js application
+│   ├── app/
+│   ├── components/
+│   ├── lib/
+│   ├── public/
+│   └── tests/
+│
+├── scripts/                   # Training and evaluation scripts
+│
+├── src/
+│   └── neuroscan/             # Reusable Python package
+│       ├── api/
+│       ├── data/
+│       └── ml/
+│
+├── tests/                     # Python automated tests
+│
+├── artifacts/                 # Local model artifacts (Git-ignored)
+├── data/                      # Local datasets (Git-ignored)
+│
+├── .env.example
+├── .gitignore
+├── pyproject.toml
+└── README.md
 ```
 
-## Run the application locally
+## 6. Local Setup
 
-Copy `.env.example` to `.env` and set `NEUROSCAN_CHECKPOINT_PATH` to the
-selected checkpoint. The `.env` file is ignored by Git. Then run:
+### Prerequisites
+
+- Python 3.11 or 3.12 recommended
+- Node.js and npm
+- Git
+
+Clone the repository:
 
 ```bash
-uvicorn neuroscan.api.app:create_app --factory --reload
+git clone https://github.com/AADIT213/NeuroScan.git
+cd NeuroScan
+```
+
+### Backend Setup
+
+Create a virtual environment:
+
+**Windows PowerShell**
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+**Linux/macOS**
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+Install dependencies:
+
+```bash
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+```
+
+Configure the environment using `.env.example` as a reference.
+
+Set `NEUROSCAN_CHECKPOINT_PATH` to the selected model checkpoint and configure the device using `NEUROSCAN_DEVICE`.
+
+The model checkpoint is a local artifact and is not included in the Git repository.
+
+### Start the Backend
+
+From the repository root:
+
+```bash
+uvicorn neuroscan.api.app:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+Backend API:
+
+`http://127.0.0.1:8000`
+
+### Frontend Setup
+
+Open another terminal:
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-The frontend uses `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`).
-Uploads are validated and sent transiently. Session history stores only result
-metadata in application memory; it does not store MRI images or base64 image
-content in browser storage or a database. Reports download as self-contained
-HTML that can be printed or saved as PDF.
+Frontend application:
 
-## Initial layout
+`http://localhost:3000`
 
-```text
-.
-├── docs/                 # Project context and engineering decisions
-├── scripts/              # Developer-facing command-line scripts
-├── src/neuroscan/        # Reusable Python package (added incrementally)
-├── tests/                # Automated tests
-├── .github/workflows/    # Continuous integration
-├── pyproject.toml        # Python project and tool configuration
-└── .gitignore
-```
+The frontend uses `NEXT_PUBLIC_API_BASE_URL`, which defaults to:
 
-## Dataset handling
+`http://localhost:8000`
 
-Datasets are **not** stored in Git. Place local data under `data/` (ignored by
-Git). For the initial audit, point the script at the directory containing the
-dataset folders.
+Keep both backend and frontend processes running while using the application.
 
-Expected layout (the script also supports nested dataset folders):
+## 7. Dataset Handling
+
+Datasets are not stored in Git.
+
+Place local datasets under `data/`, which is excluded through `.gitignore`.
+
+Expected initial dataset layout:
 
 ```text
 data/
@@ -99,69 +267,94 @@ data/
     │   │   ├── meningioma/
     │   │   ├── notumor/
     │   │   └── pituitary/
+    │   │
     │   └── Testing/
     │       ├── glioma/
     │       ├── meningioma/
     │       ├── notumor/
     │       └── pituitary/
+    │
     └── Navoneel_binary_classification_dataset/
         ├── yes/
         └── no/
 ```
 
-Do not upload patient-identifiable images. Verify dataset provenance, licence,
-attribution and permitted use before redistributing data or publishing sample
-images.
-
-## Local setup
-
-Python 3.11 or 3.12 is recommended for the initial tooling.
+Run the dataset audit:
 
 ```bash
-python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# macOS/Linux:
-source .venv/bin/activate
-
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
+python scripts/audit_dataset.py \
+    --dataset-root data/raw \
+    --output-dir reports/dataset-audit
 ```
 
-## Run the dataset audit
+The audit generates:
 
-```bash
-python scripts/audit_dataset.py --dataset-root data/raw --output-dir reports/dataset-audit
-```
-
-The script writes:
-- `audit_summary.json` — machine-readable dataset summary.
-- `images.csv` — per-image metadata and exact file hash.
+- `audit_summary.json` — dataset summary.
+- `images.csv` — image metadata and file hashes.
 - `duplicate_groups.csv` — exact duplicate groups.
 
-The audit is read-only: it does not modify, move, rename or delete dataset files.
-Generated reports are ignored by Git by default. Review them locally before
-deciding whether any derived, non-sensitive summary should be committed.
+The audit is read-only and does not modify the original dataset.
 
-## Run checks
+Verify dataset provenance, licence, attribution, and permitted use before redistribution. Never upload patient-identifiable images.
+
+## 8. Running Automated Checks
+
+### Python tests
 
 ```bash
-pytest
-ruff check .
+python -m pytest
 ```
 
-## Development principles
+### Python linting
 
-- Keep training code separate from request-time inference.
-- Centralize preprocessing and class mapping.
-- Never infer class indices from folder ordering without recording the mapping.
-- Do not commit datasets, model weights, secrets or user-uploaded medical images.
-- Add tests with meaningful functionality.
-- Treat raw Softmax scores as model scores, not calibrated clinical probabilities.
-- Make every output clearly non-diagnostic.
+```bash
+python -m ruff check .
+```
 
-## Project documents
+### Frontend tests
 
-See `docs/PROJECT_CONTEXT.md` for the initial product direction, verified audit
-findings and decisions still requiring validation. The detailed master blueprint
-is maintained separately as a project handover document.
+```bash
+cd frontend
+npm test
+```
+
+### TypeScript validation
+
+```bash
+npx tsc --noEmit
+```
+
+### Frontend linting
+
+```bash
+npm run lint
+```
+
+## 9. Responsible Research Principles
+
+- NeuroScan is not a diagnostic or clinical decision-making system.
+- Model scores must not be interpreted as calibrated probabilities.
+- Grad-CAM visualizations are exploratory activation maps, not verified tumor localization.
+- Dataset provenance and licensing must be respected.
+- Training and evaluation splits must remain reproducible.
+- Held-out test data must not be used for model selection.
+- Model checkpoints, datasets, secrets, and user-uploaded medical images must not be committed to Git.
+
+## 10. Documentation
+
+Additional technical documentation is available under `docs/`:
+
+| Document | Description |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | System architecture and components |
+| [API Reference](docs/API_REFERENCE.md) | Backend API endpoints |
+| [Dataset Card](docs/DATASET_CARD.md) | Dataset information and limitations |
+| [Model Card](docs/MODEL_CARD.md) | Model details and intended use |
+| [Model Comparison](docs/FINAL_MODEL_COMPARISON.md) | Experiment evaluation |
+| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Implemented features and project status |
+
+---
+
+**Repository:** [github.com/AADIT213/NeuroScan](https://github.com/AADIT213/NeuroScan)
+
+**NeuroScan — Exploring Brain Imaging Through Machine Learning Research.**
