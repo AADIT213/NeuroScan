@@ -1,9 +1,8 @@
 from pathlib import Path
 
 import pytest
-from PIL import Image
-
 from neuroscan.data.validation import ImageValidationError, validate_image
+from PIL import Image
 
 
 def test_validate_image_returns_dimensions(tmp_path: Path) -> None:

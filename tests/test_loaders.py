@@ -1,9 +1,8 @@
 from pathlib import Path
 
 import torch
-from PIL import Image
-
 from neuroscan.data.loaders import create_data_loaders
+from PIL import Image
 
 
 def test_loader_batches_are_correct_and_test_is_not_shuffled(tmp_path: Path) -> None:
